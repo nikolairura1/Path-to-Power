@@ -1,0 +1,28 @@
+name: Import historical and precinct data
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/import-data.yml'
+      - 'scripts/import_data.py'
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4 geopandas pyogrio
+      - run: python scripts/import_data.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: texas-data-import
+          path: |
+            data/generated/
+            data/raw/
+          retention-days: 30
