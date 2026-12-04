@@ -35,8 +35,8 @@ function log(s,x){s.log.unshift(date(s)+' — '+x);s.log=s.log.slice(0,100)}
 function rng(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296}
 function factors(s,c){const p=player(s);return [['Base reluctance',-30],['Same party',c.party&&c.party!=='Unknown'&&c.party===p.party?15:0],['Shared education',c.education&&c.education===p.education?10:0],['Shared profession',c.profession&&c.profession===p.profession?5:0],['Career experience',p.years==null?0:Math.min(16,p.years*2)],['Personal relationship',s.opinion[c.id]??0],['Already committed',s.support.includes(c.id)?-100:0]]}
 function score(s,c){return factors(s,c).reduce((n,x)=>n+x[1],0)}
-function advance(s){if(s.event)return false;s.day++;s.taskDays++;if(s.taskDays>=7){s.taskDays=0;if(s.task==='Raise funds'){s.money+=40;log(s,'Secretary secured $40 in support.')}else if(s.task===TASKS[0]){for(const c of contacts(s).slice(0,2))s.opinion[c.id]=(s.opinion[c.id]||0)+3;log(s,'Secretary improved legislative relationships.')}else log(s,'Secretary prepared a legislative briefing.')}if(!s.answered&&s.day>=5)s.event=true;return true}
-function assign(s,task){if(!TASKS.includes(task))return false;s.task=task;s.taskDays=0;return true}
+function advance(s){if(s.event)return false;s.day++;const busy=!!s.diplomacy?.staffJob;tickDiplomacy(s);if(!busy)s.taskDays++;if(s.taskDays>=7){s.taskDays=0;if(s.task==='Raise funds'){s.money+=40;log(s,'Secretary secured $40 in support.')}else if(s.task===TASKS[0]){for(const c of contacts(s).slice(0,2))s.opinion[c.id]=(s.opinion[c.id]||0)+3;log(s,'Secretary improved legislative relationships.')}else log(s,'Secretary prepared a legislative briefing.')}if(!s.answered&&s.day>=5)s.event=true;return true}
+function assign(s,task){if(s.diplomacy?.staffJob||!TASKS.includes(task))return false;s.task=task;s.taskDays=0;return true}
 function resolve(s,i){if(!s.event||!Number.isInteger(i)||i<0||i>2)return false;s.publicStanding+=[8,3,-5][i];const c=contacts(s)[1];if(c)s.opinion[c.id]=(s.opinion[c.id]||0)+[-8,2,8][i];s.event=false;s.answered=true;log(s,['Endorsed stronger railroad regulation.','Proposed a railroad compromise.','Opposed new railroad regulation.'][i]);return true}
 function request(s,id){const c=contacts(s).find(c=>c.id===id);if(!c||s.support.includes(id)||s.event)return null;const accepted=rng(s)<1/(1+Math.exp(-score(s,c)/8));if(accepted)s.support.push(id);else s.opinion[id]=(s.opinion[id]||0)-4;log(s,c.name+(accepted?' promised committee support.':' refused committee support.'));return accepted}
 function serialize(s){return JSON.stringify(s)}
@@ -118,6 +118,64 @@ function precinctEconomy(county,rows,day){
  regionalCache.set(rows,{month,id:county.id,result});return result;
 }
 
+
+const GOALS=Object.freeze({
+ committee:{title:'Secure a committee appointment',need:5,days:60},
+ rail:{title:'Advance railroad regulation',need:8,days:90},
+ schools:{title:'Build support for public education',need:6,days:90},
+ roads:{title:'Build support for road funding',need:6,days:90},
+ nomination:{title:'Build a nomination coalition',need:10,days:120},
+ taxes:{title:'Build support for tax reform',need:7,days:90}
+});
+const DONORS=Object.freeze([{id:'farm',name:'Agricultural association',amount:50,preference:'roads'},{id:'trade',name:'Merchants association',amount:75,preference:'rail'},{id:'prof',name:'Professional network',amount:40,preference:'schools'}]);
+function diplomacy(s){return s.diplomacy??(s.diplomacy={goals:[],deals:[],donations:[],attempts:{},npcSupport:{},staffJob:null,credibility:0,sequence:0})}
+function activeGoals(s){return diplomacy(s).goals.filter(g=>g.status==='active')}
+function createGoal(s,type){const d=diplomacy(s);if(s.event||!Object.hasOwn(GOALS,type)||activeGoals(s).length>=3||activeGoals(s).some(g=>g.type===type))return false;
+ d.goals.push({id:'g'+(++d.sequence),type,start:s.day,status:'active',support:[]});log(s,'New political goal: '+GOALS[type].title);return true}
+function ambitions(c){const keys=Object.keys(GOALS),i=hash(c.id+':ambition')%keys.length;return [keys[i],keys[(i+2)%keys.length],keys[(i+4)%keys.length]]}
+function goalProgress(s,g){const spec=GOALS[g.type];return {support:g.support.length,required:spec.need,days:s.day-g.start,requiredDays:spec.days}}
+function offerCheck(s,id,goalId,offer){
+ const c=contacts(s).find(c=>c.id===id),d=diplomacy(s),g=activeGoals(s).find(g=>g.id===goalId);
+ if(!c||!g||s.event||g.support.includes(id))return {ok:false,reason:'Unavailable or already committed'};
+ if(d.attempts[id+':'+goalId]!=null&&s.day-d.attempts[id+':'+goalId]<14)return {ok:false,reason:'Negotiation cooldown: 14 days'};
+ const f=factors(s,c).filter(x=>x[0]!=='Already committed');f.push(['Credibility',d.credibility],['Shared objective',ambitions(c).includes(g.type)?18:0]);
+ if(offer.kind==='reciprocal'){
+   if(!ambitions(c).includes(offer.target)||d.deals.some(x=>x.person===id&&x.kind==='reciprocal'&&x.target===offer.target&&x.status!=='broken'))return {ok:false,reason:'Reciprocal support already offered or invalid'};
+   f.push(['Reciprocal endorsement',35]);
+ }else if(offer.kind==='staff'){
+   if(d.staffJob)return {ok:false,reason:'Secretary already assigned to a favor'};
+   f.push(['Seven days of staff assistance',28]);
+ }else if(offer.kind==='donor'){
+   const donor=DONORS.find(x=>x.id===offer.target);if(!donor||d.donations.some(x=>x.donor===donor.id&&s.day-x.day<30))return {ok:false,reason:'Donor unavailable for 30 days'};
+   f.push(['Donor introduction',24]);
+ }else if(offer.kind!=='none')return {ok:false,reason:'Unknown offer'};
+ const sum=f.reduce((n,x)=>n+x[1],0);
+ return {ok:true,factors:f,chance:1/(1+Math.exp(-sum/12)),donorChance:offer.kind==='donor'?Math.max(.15,Math.min(.85,.40+(s.opinion[id]||0)/200+d.credibility/200+(DONORS.find(x=>x.id===offer.target).preference===g.type? .15:0))):null};
+}
+function negotiate(s,id,goalId,offer){
+ const q=offerCheck(s,id,goalId,offer);if(!q.ok)return {ok:false,reason:q.reason};
+ const d=diplomacy(s),g=activeGoals(s).find(g=>g.id===goalId),c=character(id);
+ d.attempts[id+':'+goalId]=s.day;
+ if(rng(s)>=q.chance){log(s,c.name+' declined the proposed agreement.');return {ok:true,accepted:false}}
+ if(offer.kind==='donor'){
+   const donor=DONORS.find(x=>x.id===offer.target),accepted=rng(s)<q.donorChance;
+   d.donations.push({donor:donor.id,person:id,day:s.day,amount:accepted?donor.amount:0});
+   if(!accepted){log(s,donor.name+' declined the contribution request; no deal was made.');return {ok:true,accepted:false}}
+   log(s,donor.name+' independently contributed '+String.fromCharCode(36)+donor.amount+' to '+c.name+' in the simulation.');
+ }
+ const deal={id:'d'+(++d.sequence),person:id,goal:goalId,kind:offer.kind,target:offer.target||null,day:s.day,status:offer.kind==='staff'?'pending':'fulfilled'};
+ d.deals.push(deal);g.support.push(id);
+ if(offer.kind==='staff')d.staffJob={deal:deal.id,person:id,remaining:7};
+ if(offer.kind==='reciprocal'){const k=id+':'+offer.target;d.npcSupport[k]=(d.npcSupport[k]||0)+1;log(s,'Endorsed '+c.name+' on '+GOALS[offer.target].title+'.')}
+ log(s,c.name+' committed support to '+GOALS[g.type].title+'.');return {ok:true,accepted:true}
+}
+function breakDeal(s,id){const d=diplomacy(s),deal=d.deals.find(x=>x.id===id&&x.status==='pending');if(!deal||s.event)return false;
+ deal.status='broken';if(d.staffJob?.deal===id)d.staffJob=null;const g=d.goals.find(x=>x.id===deal.goal);if(g)g.support=g.support.filter(x=>x!==deal.person);d.credibility=Math.max(-60,d.credibility-12);s.opinion[deal.person]=(s.opinion[deal.person]||0)-15;log(s,'Broke staff commitment to '+character(deal.person)?.name+'.');return true}
+function cancelGoal(s,id){const g=activeGoals(s).find(x=>x.id===id);if(!g||s.event)return false;for(const x of diplomacy(s).deals.filter(x=>x.goal===id&&x.status==='pending'))breakDeal(s,x.id);g.status='abandoned';log(s,'Abandoned '+GOALS[g.type].title);return true}
+function tickDiplomacy(s){const d=diplomacy(s);if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';s.opinion[job.person]=(s.opinion[job.person]||0)+5;d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
+ for(const g of activeGoals(s)){const p=goalProgress(s,g);if(p.support>=p.required&&p.days>=p.requiredDays&&!d.deals.some(x=>x.goal===g.id&&x.status==='pending')){g.status='completed';s.publicStanding+=10;d.credibility=Math.min(60,d.credibility+3);log(s,'Coalition secured: '+GOALS[g.type].title+' (+10 public standing).');}}
+}
+
 const PROJECTS=Object.freeze({railroad:{name:'Railroad connection',days:540},road:{name:'Road improvements',days:180},school:{name:'Public school',days:365},water:{name:'Waterworks',days:365}});
 function propose(s,id,title,type){
  if(s.event||typeof id!=='string'||!id||!Object.hasOwn(PROJECTS,type))return false;
@@ -125,5 +183,5 @@ function propose(s,id,title,type){
  if(rec.projects.some(p=>p.type===type))return false;
  const p=PROJECTS[type];rec.projects.push({type,status:'Proposed',date:date(s),durationDays:p.days});log(s,p.name+' proposed for '+title);return true;
 }
-return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose});
+return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose,GOALS,DONORS,diplomacy,activeGoals,createGoal,ambitions,goalProgress,offerCheck,negotiate,breakDeal,cancelGoal});
 });
