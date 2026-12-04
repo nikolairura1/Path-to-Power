@@ -2,7 +2,7 @@ name: Validate and deploy game
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: [Populate 1902 Congress, Populate Texas 1900, Resolve Texas portraits]
+    workflows: [Populate 1902 Congress, Populate Texas 1900, Resolve Texas portraits, Reconstruct historical Texas counties]
     types: [completed]
   push:
     branches: [main]
@@ -10,6 +10,7 @@ on:
       - index.html
       - atlas.js
       - holdings.js
+      - scripts/build_historical_layers.py
       - data/game/**
       - .github/workflows/pages.yml
 permissions:
@@ -96,6 +97,8 @@ jobs:
               (d/f'state-{ch}-1902.geojson').write_text(json.dumps({'type':'FeatureCollection','features':result},separators=(',',':')))
           (d/'counties.geojson').write_text(json.dumps({'type':'FeatureCollection','features':features},separators=(',',':')))
           PY
+      - name: Build historical jurisdiction layers
+        run: python scripts/build_historical_layers.py
       - run: |
           mkdir -p _site/data
           cp index.html atlas.js holdings.js _site/
@@ -115,7 +118,7 @@ jobs:
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length>0,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelector('#atlas-map [data-city="Austin"]'),{},{timeout:90000});
             await page.locator('#atlas-layer').selectOption('county');
-            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===254,{},{timeout:30000});
+            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===243,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map [data-precinct-overlay]').length===254,{},{timeout:90000});
             await page.locator('#atlas-map path[role="button"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
             await page.waitForFunction(()=>!document.querySelector('#holding').hidden && document.querySelector('#holding-body').textContent.includes('Development proposals'));
