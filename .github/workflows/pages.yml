@@ -131,7 +131,8 @@ jobs:
           assert len(read('state-portraits.json'))>=250
           assert any(c['name']=='Austin' for c in read('cities-1900.json')['cities'])
           html=pathlib.Path('_site/index.html').read_text()
-          for mode in ('state','house','senate','congress','county','precinct'):
+          assert read('state-1902.geojson')['geometry']['type'] in ('Polygon','MultiPolygon')
+          for mode in ('state','house','senate','congress','county','precinct','player'):
               assert f'data-layer="{mode}"' in html, mode
           assert 'id="atlas-search"' not in html
           print('Historical data and interface checks passed.')
@@ -140,7 +141,7 @@ jobs:
         run: |
           node <<'JS'
           const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-          const modes=['state','congress','house','senate','county','precinct'];
+          const modes=['state','congress','house','senate','county','player','precinct'];
           const tabs=modes.map(layer=>({dataset:{layer},setAttribute(k,v){this[k]=v},focus(){}}));
           const el={value:'congress',dataset:{},addEventListener(){},append(){},setAttribute(){}};
           const nodes={'atlas-layer':{...el},'atlas-map':{...el},'atlas-status':{...el}};
@@ -153,7 +154,7 @@ jobs:
             assert.equal(tab['aria-selected'],'true');
             assert.equal(tabs.filter(t=>t['aria-selected']==='true').length,1);
           }
-          console.log('All six map tabs respond even before atlas data loads.');
+          console.log('All seven map tabs respond even before atlas data loads.');
           JS
       - uses: actions/upload-pages-artifact@v3
         with:
