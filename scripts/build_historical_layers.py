@@ -1,4 +1,4 @@
-import json,pathlib,re
+import json,pathlib,re,math
 from collections import defaultdict
 from shapely import make_valid,union_all
 from shapely.geometry import shape,mapping
@@ -7,11 +7,13 @@ def read(n):return json.loads((D/n).read_text())
 def write(n,o):(D/n).write_text(json.dumps(o,separators=(',',':')))
 def norm(s):return re.sub('[^a-z0-9]','',s.lower())
 h=read('historical-counties-1902.json');index=read('index.json');terms=read('state-legislature-terms.json')
-buckets=defaultdict(list);unit_count=defaultdict(int);pop=defaultdict(int)
+buckets=defaultdict(list);unit_count=defaultdict(int);pop=defaultdict(int);areas=defaultdict(list)
 for c in index['counties']:
     for f in read(c['file'])['features']:
         uid=f['properties']['unit_id'];k=h['assignments'][uid]
-        buckets[k].append(make_valid(shape(f['geometry'])));unit_count[k]+=1;pop[k]+=h['population'][uid]
+        g=make_valid(shape(f['geometry']));buckets[k].append(g);unit_count[k]+=1;pop[k]+=h['population'][uid]
+        area=max(.01,g.area*12364*math.cos(math.radians(g.centroid.y)))
+        areas[k].append([uid,round(area,4)])
 assert sum(unit_count.values())==9157 and sum(pop.values())==3048710
 def merge(gs):
     g=union_all(gs,grid_size=.00001)
@@ -36,3 +38,14 @@ for ch in ('house','senate'):
     write('state-'+ch+'-1902.geojson',{'type':'FeatureCollection','features':fs})
     print(ch,'districts',len(fs),'unassigned historical counties',groups.get('unknown',[]))
 print('Historical county groups',len(geoms))
+
+# Area-based urbanization is a gameplay proxy, not measured historic density.
+# Compact precincts are typically located in more densely settled areas.
+profiles={}
+for k,rows in areas.items():
+    rows.sort()
+    logs=sorted(math.log(max(.01,a)) for _,a in rows)
+    median=logs[len(logs)//2]
+    profiles[k]=[[uid,a,round(1/(1+math.exp((math.log(max(.01,a))-median)/1.4)),4)] for uid,a in rows]
+assert sum(map(len,profiles.values()))==9157
+write('precinct-economy-inputs.json',{'method':'Approximate polygon area in square kilometers and relative compactness within historical county; simulation proxy using modern precinct boundaries','counties':profiles})
