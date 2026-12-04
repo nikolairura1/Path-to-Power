@@ -60,3 +60,19 @@ test('diplomacy is deterministic and opinion changes the verdict at zero',()=>{
  s.opinion.a+=1;const yes=E.offerCheck(s,'a',g.id,offer);assert.equal(yes.score,0);assert.equal(yes.accepts,true);
  assert.equal(E.negotiate(s,'a',g.id,offer).accepted,true);assert.equal(s.seed,seed);
 });
+
+test('concrete bill votes resolve promises and restrict voting to the sitting chamber',()=>{
+ const terms=Array.from({length:5},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Legislator '+i,party:'Democrat',session:27,chamber:i===4?'senate':'house',district:String(i+1),counties:['A']}));
+ E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');
+ const own=E.introduceBill(s,'rail','Test railway bill');assert.ok(own);assert.equal(E.billGoal(s,own.id),true);
+ const goal=E.activeGoals(s)[0];assert.equal(goal.subject.id,own.id);assert.equal(E.offerCheck(s,'tx-lrl:5',goal.id,{kind:'none'}).ok,false);
+ const npc=E.contacts(s).find(c=>c.id!=='tx-lrl:5'&&E.ambitions(c).some(k=>Object.hasOwn(E.BILL_TYPES,k)));
+ const type=E.ambitions(npc).find(k=>Object.hasOwn(E.BILL_TYPES,k));
+ const other=E.npcBill(s,npc.id,type);assert.ok(other);
+ s.opinion[npc.id]=100;assert.equal(E.negotiate(s,npc.id,goal.id,{kind:'billvote',target:other.id}).accepted,true);
+ const deal=E.diplomacy(s).deals[0];assert.equal(E.fulfillDeal(s,deal.id),false);
+ assert.equal(E.voteBill(s,other.id,'yes'),true);
+ for(let i=0;i<5;i++)E.advance(s);E.resolve(s,1);for(let i=5;i<30;i++)E.advance(s);
+ assert.equal(deal.status,'fulfilled');assert.equal(other.votes['tx-lrl:1'],'yes');assert.equal(own.votes[npc.id],'yes');assert.ok(['passed','failed'].includes(own.status));assert.equal(Object.keys(own.votes).length,4);
+ assert.deepEqual(E.deserialize(E.serialize(s)),s);
+});
