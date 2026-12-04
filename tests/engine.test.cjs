@@ -145,3 +145,14 @@ test('law locks cover all variants and expire at the next session',()=>{const s=
 test('deficit is financed with debt and tax drag lowers growth',()=>{E.configureConstituencies({a:{id:'a',population:10000,settlements:[]}});const s=E.startObserver();E.fiscal(s).cash=0;E.statute(s).farmSubsidy=10;for(let i=0;i<30;i++)E.advance(s);assert.ok(E.fiscal(s).cash<0);assert.equal(E.fiscal(s).debt,-E.fiscal(s).cash);const d={id:'a',population:10000,settlements:[]};assert.ok(E.economy(d,360,{taxRate:.2}).population<E.economy(d,360,{taxRate:0}).population)});
 
 test('population groups conserve population, income and taxes',()=>{const s=E.startObserver(),d={population:12345,wealth:48,agriculture:65,industry:20,education:30},f=E.countyFinance(s,'a',d);assert.equal(f.groups.reduce((n,g)=>n+g.population,0),d.population);assert.equal(f.groups.reduce((n,g)=>n+g.income,0),f.monthlyIncome);assert.equal(f.groups.reduce((n,g)=>n+g.tax,0),f.tax)});
+
+test('campaign groups reconcile votes and election results persist through installation',()=>{
+ E.configureRoster(Array.from({length:6},(_,i)=>({character_id:'tx-lrl:'+i,name:'Member '+i,party:'Democrat',session:28,chamber:i<3?'house':'senate',district:String(i),counties:['A']})));
+ E.configureConstituencies({a:{id:'a',population:10000,settlements:[]}});
+ const s=E.startCareer('tx-lrl:1');s.answered=true;s.day=Math.round((Date.parse('1904-11-07')-Date.parse('1902-11-05'))/86400000);
+ const before=E.electionForecast(s,s.playerId);assert.equal(before.groups.reduce((n,g)=>n+g.votes[0]+g.votes[1],0),before.total);
+ assert.equal(E.campaignPlatform(s,'farm','yes'),true);assert.equal(E.campaignVisit(s),true);assert.equal(E.campaignVisit(s),false);
+ assert.equal(E.advance(s),true);assert.equal(E.date(s),'1904-11-08');assert.equal(E.electionState(s).history.length,1);assert.equal(E.electionState(s).history[0].results.length,6);
+ while(E.currentEvent(s))E.answerEvent(s,'ok');const save=E.deserialize(E.serialize(s)),winner=E.electionState(save).pending[s.playerId];
+ save.day=Math.round((Date.parse('1905-01-09')-Date.parse('1902-11-05'))/86400000);E.advance(save);assert.equal(E.electionState(save).officeholders[s.playerId],winner);assert.ok(E.chamberMembers(save,'house').some(c=>c.id===winner));assert.equal(E.electionState(save).officeLost,winner!==s.playerId);
+});
