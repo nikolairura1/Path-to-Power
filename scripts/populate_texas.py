@@ -12,7 +12,7 @@ def fetch(url):
 def read(n):return json.loads((D/n).read_text())
 def save(n,o):(D/n).write_text(json.dumps(o,separators=(',',':'),ensure_ascii=False))
 index=read('index.json')
-source='https://data.nber.org/census/pop/cencounts.csv'
+source='https://gist.githubusercontent.com/py/c77fbd1198d017faded46a32ee382003/raw/population_by_county_by_decade_1900_to_2020.csv'
 def census():
     rows=list(csv.DictReader(io.StringIO(fetch(source).text)))
     fields={re.sub(r'[^a-z0-9]','',k.lower()):k for k in rows[0]}
@@ -22,11 +22,11 @@ def census():
     fips=fields['fips'];name=fields['name']
     counts={};names={}
     for r in rows:
-        try:k=str(int(float(r[fips])));v=int(float(r[col]))
+        try:k=str(int(float(r[fips]))).zfill(5);v=int(float(r[col]))
         except (ValueError,TypeError):continue
         if k.startswith('48') and len(k)==5 and k!='48000' and v>=0:
             counts[str(int(k[-3:]))]=v;names[str(int(k[-3:]))]=r[name]
-    assert 200<len(counts)<=254 and 2900000<sum(counts.values())<3200000
+    assert 200<len(counts)<=254 and sum(counts.values())==3048710, (len(counts),sum(counts.values()))
     units={}; missing=[]
     for c in index['counties']:
         k=str(c['county']);features=read(c['file'])['features']
@@ -52,13 +52,16 @@ def legislature():
                     if not re.search(r'\b(?:27th|28th)\b',a[3]):continue
                     records.append({'character_id':p['id'],'name':p['name'],'chamber':'house' if a[0]=='H' else 'senate','district':a[1],'dates':a[2],'sessions':a[3],'party':a[4],'counties':[x.strip() for x in a[7].split(',') if x.strip()],'profile_url':url})
                 break
+        except requests.HTTPError as e:
+            print('Profile error',p['id'],e)
+            if e.response.status_code==429:break
         except Exception as e:print('Profile error',p['id'],e)
-        time.sleep(.15)
+        time.sleep(3)
     assert len(records)>=120, len(records)
     save('state-legislature-terms.json',records)
     print('Dated terms',len(records))
 if __name__=='__main__':
-    for task in (census,legislature):
+    for task in (census,):
         try:task()
         except Exception as e:print(task.__name__,'FAILED',e)
     assert (D/'census-1900.json').exists() or (D/'state-legislature-terms.json').exists()
