@@ -55,6 +55,47 @@ function economy(data,day){
  for(const k of ['wealth','agriculture','industry','infrastructure','education','development'])b[k]=round(b[k]);
  return {...b,monthlyRevenue:Math.round(b.population*(.015+b.wealth*.0015)),interests:{farmers:Math.round(b.agriculture),business:Math.round(b.industry),workers:Math.round(b.industry*.7),professionals:Math.round(b.education*.65)}};
 }
+
+const METRICS=['wealth','agriculture','industry','infrastructure','education','development'];
+function apportion(total,weights){
+ const sum=weights.reduce((a,b)=>a+b,0),raw=weights.map(w=>total*(sum?w/sum:1/weights.length)),out=raw.map(Math.floor);
+ let left=total-out.reduce((a,b)=>a+b,0);
+ const order=raw.map((v,i)=>i).sort((a,b)=>(raw[b]-out[b])-(raw[a]-out[a])||a-b);
+ for(let i=0;i<left;i++)out[order[i]]++;
+ return out;
+}
+// Bounded scores with the exact county population-weighted mean (before display rounding).
+function distributeRating(target,raw,pop){
+ const n=pop.reduce((a,b)=>a+b,0);if(!n)return raw.map(()=>target);
+ let lo=-100,hi=100;
+ for(let i=0;i<48;i++){const mid=(lo+hi)/2,mean=raw.reduce((s,v,j)=>s+clamp(v+mid)*pop[j],0)/n;if(mean<target)lo=mid;else hi=mid}
+ return raw.map(v=>clamp(v+(lo+hi)/2));
+}
+const regionalCache=new WeakMap();
+function precinctEconomy(county,rows,day){
+ const month=Math.max(0,Math.floor(day/30));let cached=regionalCache.get(rows);
+ if(cached?.month===month&&cached.id===county.id)return cached.result;
+ const target=economy(county,day),noise=(id,key)=>(hash(id+':'+key)%1000/999-.5);
+ // Small urban precincts have comparable or higher population than large rural ones.
+ const weights=rows.map(([id,area,u])=>(.65+1.1*u)*(1+noise(id,'population')*.7));
+ const pop=apportion(target.population,weights),metrics={};
+ for(const key of METRICS){
+   const tilt={wealth:30,agriculture:-60,industry:65,infrastructure:48,education:32,development:42}[key];
+   const raw=rows.map(([id,area,u])=>target[key]+tilt*(u-.5)+noise(id,key)*22);
+   metrics[key]=distributeRating(target[key],raw,pop);
+ }
+ const revenue=apportion(target.monthlyRevenue,pop.map((p,i)=>p*(.015+metrics.wealth[i]*.0015)));
+ // Additive capital proxy is apportioned independently of the bounded wealth rating.
+ const capital=apportion(Math.round(target.population*target.wealth),pop.map((p,i)=>p*metrics.wealth[i]));
+ const units={};
+ rows.forEach(([id,area,u],i)=>{
+   const v=Object.fromEntries(METRICS.map(k=>[k,metrics[k][i]]));
+   units[id]={...v,population:pop[i],area,urbanization:u,monthlyRevenue:revenue[i],wealthUnits:capital[i],interests:{farmers:Math.round(v.agriculture),business:Math.round(v.industry),workers:Math.round(v.industry*.7),professionals:Math.round(v.education*.65)}};
+ });
+ const result={county:{...target,wealthUnits:capital.reduce((a,b)=>a+b,0)},units};
+ regionalCache.set(rows,{month,id:county.id,result});return result;
+}
+
 const PROJECTS=Object.freeze({railroad:{name:'Railroad connection',days:540},road:{name:'Road improvements',days:180},school:{name:'Public school',days:365},water:{name:'Waterworks',days:365}});
 function propose(s,id,title,type){
  if(s.event||typeof id!=='string'||!id||!Object.hasOwn(PROJECTS,type))return false;
@@ -62,5 +103,5 @@ function propose(s,id,title,type){
  if(rec.projects.some(p=>p.type===type))return false;
  const p=PROJECTS[type];rec.projects.push({type,status:'Proposed',date:date(s),durationDays:p.days});log(s,p.name+' proposed for '+title);return true;
 }
-return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,propose});
+return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose});
 });
