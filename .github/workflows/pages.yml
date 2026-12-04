@@ -9,6 +9,7 @@ on:
     paths:
       - index.html
       - atlas.js
+      - holdings.js
       - data/game/**
       - .github/workflows/pages.yml
 permissions:
@@ -29,6 +30,7 @@ jobs:
           node-version: '22'
       - run: |
           node --check atlas.js
+          node --check holdings.js
           python - <<'PY'
           import json, pathlib, re, subprocess
           root=pathlib.Path('.')
@@ -68,7 +70,7 @@ jobs:
           PY
       - run: |
           mkdir -p _site/data
-          cp index.html atlas.js _site/
+          cp index.html atlas.js holdings.js _site/
           cp -r data/game _site/data/
       - name: Browser smoke test
         run: |
@@ -86,6 +88,11 @@ jobs:
             await page.locator('#atlas-layer').selectOption('county');
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===254,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map [data-precinct-overlay]').length===254,{},{timeout:90000});
+            await page.locator('#atlas-map path[role="button"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+            await page.waitForFunction(()=>!document.querySelector('#holding').hidden && document.querySelector('#holding-body').textContent.includes('Development proposals'));
+            await page.locator('#holding-body button').first().click();
+            await page.waitForFunction(()=>document.querySelector('#holding-body').textContent.includes('awaiting authority'));
+            await page.locator('#holding .close-drawer').click();
             const bounds=await page.locator('#atlas-map').boundingBox();
             if(!bounds||bounds.width<100||bounds.height<100)throw Error('Map viewport collapsed');
             await page.locator('#zoom-in').click();
