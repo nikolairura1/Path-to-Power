@@ -71,7 +71,7 @@ test('concrete bill votes resolve promises and restrict voting to the sitting ch
  const other=E.npcBill(s,npc.id,type);assert.ok(other);delete other.stage;other.voteDay=30;
  s.opinion[npc.id]=100;assert.equal(E.negotiate(s,npc.id,goal.id,{kind:'billvote',target:other.id}).accepted,true);
  const deal=E.diplomacy(s).deals[0];assert.equal(E.fulfillDeal(s,deal.id),false);
- assert.equal(E.voteBill(s,other.id,'yes'),true);
+ assert.equal(E.voteBill(s,other.id,'yes'),true);assert.equal(E.voteBill(s,own.id,'yes'),true);
  for(let i=0;i<5;i++)E.advance(s);E.resolve(s,1);for(let i=5;i<30;i++)E.advance(s);
  assert.equal(deal.status,'fulfilled');assert.equal(other.votes['tx-lrl:1'],'yes');assert.equal(own.votes[npc.id],'yes');assert.ok(['passed','failed'].includes(own.status));assert.equal(Object.keys(own.votes).length,4);
  assert.deepEqual(E.deserialize(E.serialize(s)),s);
