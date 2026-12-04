@@ -38,10 +38,10 @@ function log(s,x){s.log.unshift(date(s)+' — '+x);s.log=s.log.slice(0,100)}
 function rng(s){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296}
 function factors(s,c){const p=player(s);return [['Base reluctance',-30],['Same party',c.party&&c.party!=='Unknown'&&c.party===p.party?15:0],['Shared education',c.education&&c.education===p.education?10:0],['Shared profession',c.profession&&c.profession===p.profession?5:0],['Career experience',p.years==null?0:Math.min(16,p.years*2)],['Personal relationship',s.opinion[c.id]??0],['Already committed',s.support.includes(c.id)?-100:0]]}
 function score(s,c){return factors(s,c).reduce((n,x)=>n+x[1],0)}
-function advance(s){if(s.event||currentEvent(s))return false;s.day++;fiscalTick(s);if((s.observer||s.playerId)&&s.autonomy!==false)tickWorld(s);if(s.observer){tickLegislature(s);return true}const busy=!!s.diplomacy?.staffJob;tickDiplomacy(s);tickLegislature(s);if(!busy)s.taskDays++;if(s.taskDays>=7){s.taskDays=0;if(s.task==='Raise funds'){s.money+=40;log(s,'Secretary secured $40 in support.')}else if(s.task===TASKS[0]){for(const c of contacts(s).slice(0,2))s.opinion[c.id]=(s.opinion[c.id]||0)+3;log(s,'Secretary improved legislative relationships.')}else log(s,'Secretary prepared a legislative briefing.')}if(!s.answered&&s.day>=5)s.event=true;return true}
+function advance(s){if(s.event||currentEvent(s))return false;s.day++;fiscalTick(s);if((s.observer||s.playerId)&&s.autonomy!==false)tickWorld(s);if(s.observer){tickLegislature(s);return true}const busy=!!s.diplomacy?.staffJob;tickDiplomacy(s);tickLegislature(s);if(!busy)s.taskDays++;if(s.taskDays>=7){s.taskDays=0;if(s.task==='Raise funds'){s.money+=40;log(s,'Secretary secured $40 in support.')}else if(s.task===TASKS[0]){for(const c of contacts(s).slice(0,2))recordOpinion(s,c.id,3,'Staff outreach');log(s,'Secretary improved legislative relationships.')}else log(s,'Secretary prepared a legislative briefing.')}if(!s.answered&&s.day>=5)s.event=true;return true}
 function assign(s,task){if(s.diplomacy?.staffJob||!TASKS.includes(task))return false;s.task=task;s.taskDays=0;return true}
-function resolve(s,i){if(!s.event||!Number.isInteger(i)||i<0||i>2)return false;s.publicStanding+=[8,3,-5][i];const c=contacts(s)[1];if(c)s.opinion[c.id]=(s.opinion[c.id]||0)+[-8,2,8][i];s.event=false;s.answered=true;policyAction(s,'rail',i===0?'yes':i===2?'no':'compromise');log(s,['Endorsed stronger railroad regulation.','Proposed a railroad compromise.','Opposed new railroad regulation.'][i]);return true}
-function request(s,id){const c=contacts(s).find(c=>c.id===id);if(!c||s.support.includes(id)||s.event)return null;const accepted=score(s,c)>=0;if(accepted)s.support.push(id);else s.opinion[id]=(s.opinion[id]||0)-4;log(s,c.name+(accepted?' promised committee support.':' refused committee support.'));return accepted}
+function resolve(s,i){if(!s.event||!Number.isInteger(i)||i<0||i>2)return false;s.publicStanding+=[8,3,-5][i];const c=contacts(s)[1];if(c)recordOpinion(s,c.id,[-8,2,8][i],'Railroad event position');s.event=false;s.answered=true;policyAction(s,'rail',i===0?'yes':i===2?'no':'compromise');log(s,['Endorsed stronger railroad regulation.','Proposed a railroad compromise.','Opposed new railroad regulation.'][i]);return true}
+function request(s,id){const c=contacts(s).find(c=>c.id===id);if(!c||s.support.includes(id)||s.event)return null;const accepted=score(s,c)>=0;if(accepted)s.support.push(id);else recordOpinion(s,id,-4,'Rejected support request');log(s,c.name+(accepted?' promised committee support.':' refused committee support.'));return accepted}
 function serialize(s){return JSON.stringify(s)}
 function deserialize(raw){const s=JSON.parse(raw);if(!s||![1,VERSION].includes(s.version))throw Error('Unsupported save version');if(!Number.isInteger(s.day)||s.day<0||s.day>1000000||!Number.isInteger(s.seed)||s.seed<0||s.seed>4294967295||!Number.isFinite(s.money)||!Number.isFinite(s.publicStanding)||!TASKS.includes(s.task)||!Number.isInteger(s.taskDays)||s.taskDays<0||s.taskDays>6||!Array.isArray(s.support)||!s.support.every(id=>typeof id==='string'&&(s.playerId?id.startsWith('tx-lrl:'):['a','b','c'].includes(id)))||new Set(s.support).size!==s.support.length||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string')||(!s.opinion||typeof s.opinion!=='object'||Array.isArray(s.opinion)||!Object.values(s.opinion).every(Number.isFinite)||(!s.playerId&&!['a','b','c'].every(id=>Number.isFinite(s.opinion[id]))))||typeof s.event!=='boolean'||typeof s.answered!=='boolean')throw Error('Invalid save state');if(s.holdings!=null&&(typeof s.holdings!=='object'||Array.isArray(s.holdings)))throw Error('Invalid holdings');s.holdings??={};for(const h of Object.values(s.holdings)){if(!h||!Array.isArray(h.projects))throw Error('Invalid holding projects')}s.version=VERSION;return s}
 
@@ -64,7 +64,7 @@ function baseline(data){
  const development=clamp((industry+infrastructure+education+wealth)/4);
  return {population,wealth:round(wealth),agriculture:round(agriculture),industry:round(industry),infrastructure:round(infrastructure),education:round(education),development:round(development)};
 }
-function economy(data,day){
+function economy(data,day,bonus=null){
  const b=baseline(data.economicCounty||data),share=data.economicCounty?Math.max(0,Number(data.population)||0)/Math.max(1,data.economicCounty.population):1,months=Math.max(0,Math.floor(day/30));
  // Recalculate from the immutable baseline: viewing a holding has no effect.
  // A thirty-day simulation month avoids calendar-dependent drift.
@@ -76,7 +76,7 @@ function economy(data,day){
    b.education=clamp(b.education+b.wealth*.0015*(1-b.education/100));
    b.development=clamp((b.industry+b.infrastructure+b.education+b.wealth)/4);
  }
- b.population=Math.round(b.population*share);
+ if(bonus){for(const k of ['wealth','infrastructure','education'])b[k]=clamp(b[k]+(bonus[k]||0));b.development=clamp((b.industry+b.infrastructure+b.education+b.wealth)/4)}b.population=Math.round(b.population*share);
  for(const k of ['wealth','agriculture','industry','infrastructure','education','development'])b[k]=round(b[k]);
  return {...b,monthlyRevenue:Math.round(b.population*(.015+b.wealth*.0015)),interests:{farmers:Math.round(b.agriculture),business:Math.round(b.industry),workers:Math.round(b.industry*.7),professionals:Math.round(b.education*.65)}};
 }
@@ -97,10 +97,10 @@ function distributeRating(target,raw,pop){
  return raw.map(v=>clamp(v+(lo+hi)/2));
 }
 const regionalCache=new WeakMap();
-function precinctEconomy(county,rows,day){
+function precinctEconomy(county,rows,day,bonus=null){
  const month=Math.max(0,Math.floor(day/30));let cached=regionalCache.get(rows);
- if(cached?.month===month&&cached.id===county.id)return cached.result;
- const target=economy(county,day),noise=(id,key)=>(hash(id+':'+key)%1000/999-.5);
+ if(cached?.month===month&&cached.id===county.id&&cached.bonus===JSON.stringify(bonus))return cached.result;
+ const target=economy(county,day,bonus),noise=(id,key)=>(hash(id+':'+key)%1000/999-.5);
  // Small urban precincts have comparable or higher population than large rural ones.
  const weights=rows.map(([id,area,u])=>(.65+1.1*u)*(1+noise(id,'population')*.7));
  const pop=apportion(target.population,weights),metrics={};
@@ -118,7 +118,7 @@ function precinctEconomy(county,rows,day){
    units[id]={...v,population:pop[i],area,urbanization:u,monthlyRevenue:revenue[i],wealthUnits:capital[i],interests:{farmers:Math.round(v.agriculture),business:Math.round(v.industry),workers:Math.round(v.industry*.7),professionals:Math.round(v.education*.65)}};
  });
  const result={county:{...target,wealthUnits:capital.reduce((a,b)=>a+b,0)},units};
- regionalCache.set(rows,{month,id:county.id,result});return result;
+ regionalCache.set(rows,{month,id:county.id,bonus:JSON.stringify(bonus),result});return result;
 }
 
 
@@ -185,7 +185,7 @@ function fulfillDeal(s,id,actualVote=false){
  recordOpinion(s,deal.person,8,'Honored promise');d.credibility=Math.min(60,d.credibility+3);log(s,'Kept endorsement promise to '+character(deal.person)?.name+'.');return true;
 }
 function cancelGoal(s,id){const g=activeGoals(s).find(x=>x.id===id);if(!g||s.event)return false;for(const x of diplomacy(s).deals.filter(x=>x.goal===id&&x.status==='pending'))breakDeal(s,x.id);g.status='abandoned';log(s,'Abandoned '+GOALS[g.type].title);return true}
-function tickDiplomacy(s){const d=diplomacy(s);for(const deal of d.deals.filter(x=>x.status==='pending')){const o=deal.obligation;if(deal.kind==='reciprocal'&&s.day>=(o?.deadline??deal.day+365)){deal.status='expired';log(s,'Policy promise expired: '+character(deal.person)?.name)}else if(o?.kind==='appointment'){if(s.day>=o.deadline)breakDeal(s,deal.id);else if(!deal.reminded&&s.day>=deal.day+30){deal.reminded=true;notify(s,'Outstanding appointment promise','You promised '+character(deal.person)?.name+' the chair of '+COMMITTEES[o.subject]+'.')}}}if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';s.opinion[job.person]=(s.opinion[job.person]||0)+5;d.credibility=Math.min(60,d.credibility+2);d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
+function tickDiplomacy(s){const d=diplomacy(s);for(const deal of d.deals.filter(x=>x.status==='pending')){const o=deal.obligation;if(deal.kind==='reciprocal'&&s.day>=(o?.deadline??deal.day+365)){deal.status='expired';log(s,'Policy promise expired: '+character(deal.person)?.name)}else if(o?.kind==='appointment'){if(s.day>=o.deadline)breakDeal(s,deal.id);else if(!deal.reminded&&s.day>=deal.day+30){deal.reminded=true;notify(s,'Outstanding appointment promise','You promised '+character(deal.person)?.name+' the chair of '+COMMITTEES[o.subject]+'.')}}}if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';recordOpinion(s,job.person,5,'Staff favor completed');d.credibility=Math.min(60,d.credibility+2);d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
  for(const g of activeGoals(s)){if(['bill','speaker','chair'].includes(g.subject?.kind))continue;const p=goalProgress(s,g);if(p.support>=p.required&&p.days>=p.requiredDays&&!d.deals.some(x=>x.goal===g.id&&x.status==='pending')){g.status='completed';s.publicStanding+=10;d.credibility=Math.min(60,d.credibility+3);log(s,'Coalition secured: '+GOALS[g.type].title+' (+10 public standing).');}}
 }
 
@@ -256,7 +256,7 @@ function resolveBill(s,b){
 
 const COMMITTEES={rail:'Railroads',schools:'Education',roads:'Roads and Bridges',taxes:'Revenue',chairrule:'Rules and Procedure',approval:'Rules and Procedure',drink16:'Public Welfare',drink18:'Public Welfare',drink21:'Public Welfare',drinkfree:'Public Welfare',drinkban:'Public Welfare'};
 function institutions(s){
- const l=legislature(s);if(l.institutions)return l.institutions;
+ const l=legislature(s);if(l.institutions){for(const ch of ['house','senate'])for(const [type,name] of Object.entries(COMMITTEES)){if(l.institutions[ch].committees[type])continue;const ids=chamberMembers(s,ch).slice().sort((a,b)=>hash(a.id+type)-hash(b.id+type)).slice(0,7).map(c=>c.id);l.institutions[ch].committees[type]={name,members:ids,chair:ids[0]||null}}return l.institutions}
  const result={};
  for(const ch of ['house','senate']){
   const members=chamberMembers(s,ch),sorted=members.slice().sort((a,b)=>a.id.localeCompare(b.id));
@@ -315,7 +315,7 @@ function beginSpeakerElection(s,automatic=false){
 function speakerVote(s,id){const e=institutions(s).house.election;if(!e||e.status!=='pending'||!e.candidates.includes(id)||chamberOf(player(s))!=='house')return false;e.vote=id;return true}
 function resolveSpeaker(s){const inst=institutions(s).house,e=inst.election;if(!e||e.status!=='pending')return;
  const votes={};for(const c of chamberMembers(s,'house')){const ranked=e.candidates.slice().sort((a,b)=>speakerScore(s,c,b)-speakerScore(s,c,a)||a.localeCompare(b));votes[c.id]=speakerChoice(s,c,e)}
- const tally=Object.fromEntries(e.candidates.map(id=>[id,Object.values(votes).filter(x=>x===id).length]));const winner=e.candidates.slice().sort((a,b)=>tally[b]-tally[a]||a.localeCompare(b))[0];e.status='completed';e.votes=votes;e.tally=tally;inst.leader=winner;if(winner===player(s).id)for(const id of e.candidates.filter(id=>id!==winner))s.opinion[id]=(s.opinion[id]||0)-10;else{inst.rivalries??={};for(const id of e.candidates.filter(id=>id!==winner))inst.rivalries[id+':'+winner]=-10}const goal=activeGoals(s).find(g=>g.subject?.kind==='speaker');if(goal){goal.status=winner===player(s).id?'completed':'failed';if(goal.status==='completed')s.publicStanding+=10}notify(s,'Speaker elected',character(winner).name+' elected Speaker in a simulated plurality contest.');
+ const tally=Object.fromEntries(e.candidates.map(id=>[id,Object.values(votes).filter(x=>x===id).length]));const winner=e.candidates.slice().sort((a,b)=>tally[b]-tally[a]||a.localeCompare(b))[0];e.status='completed';e.votes=votes;e.tally=tally;inst.leader=winner;if(winner===player(s).id)for(const id of e.candidates.filter(id=>id!==winner))recordOpinion(s,id,-10,'Lost Speaker election');else{inst.rivalries??={};for(const id of e.candidates.filter(id=>id!==winner))inst.rivalries[id+':'+winner]=-10}const goal=activeGoals(s).find(g=>g.subject?.kind==='speaker');if(goal){goal.status=winner===player(s).id?'completed':'failed';if(goal.status==='completed')s.publicStanding+=10}notify(s,'Speaker elected',character(winner).name+' elected Speaker in a simulated plurality contest.');
 }
 function speakerScore(s,c,id){return (c.id===id?100:0)+(c.party===character(id)?.party?20:0)+(id===player(s).id?(s.opinion[c.id]||0):hash(c.id+':'+id)%31-15)}
 function speakerForecast(s){const e=institutions(s).house.election;if(!e)return null;const tally=Object.fromEntries(e.candidates.map(id=>[id,0]));for(const c of chamberMembers(s,'house')){const id=e.status==='completed'?e.votes[c.id]:speakerChoice(s,c,e);if(id)tally[id]++}return tally}
@@ -356,10 +356,10 @@ function appointChair(s,type,id){
  const inst=institutions(s).house,com=inst.committees[type];
  if(inst.leader!==player(s).id||appointmentRule(s)!=='speaker'||!com||chamberOf(character(id))!=='house'||s.event||currentEvent(s))return false;
  const old=com.chair;com.chair=id;if(!com.members.includes(id))com.members.push(id);
- if(old&&old!==id&&old!==player(s).id)s.opinion[old]=(s.opinion[old]||0)-8;
- if(id!==player(s).id)s.opinion[id]=(s.opinion[id]||0)+10;
+ if(old&&old!==id&&old!==player(s).id)recordOpinion(s,old,-8,'Removed from committee chair');
+ if(id!==player(s).id)recordOpinion(s,id,10,'Committee chair appointment');
  for(const deal of diplomacy(s).deals.filter(x=>x.status==='pending'&&x.obligation?.kind==='appointment'&&x.target===type)){
-  if(deal.person===id){deal.status='fulfilled';s.opinion[id]=(s.opinion[id]||0)+8;diplomacy(s).credibility=Math.min(60,diplomacy(s).credibility+3)}else breakDeal(s,deal.id)
+  if(deal.person===id){deal.status='fulfilled';recordOpinion(s,id,8,'Appointment promise kept');diplomacy(s).credibility=Math.min(60,diplomacy(s).credibility+3)}else breakDeal(s,deal.id)
  }
  log(s,character(id).name+' appointed chair of '+com.name);return true
 }
@@ -388,10 +388,10 @@ function speakerApproves(s,b){const leader=character(institutions(s).house.leade
 function decideIntroduction(s,id,allow){const b=pendingBills(s).find(b=>b.id===id&&b.stage==='approval');if(!b||institutions(s).house.leader!==player(s).id)return false;if(allow){b.stage=isBylaw(b.type)?'floor':'committee';b.voteDay=s.day+14;authorNotice(s,b,'Introduction approved',b.title+' was approved for introduction.')}else finalBill(s,b,'failed',b.title+' was denied introduction.');return true}
 function opinionFactors(s,id){const history=s.opinionHistory?.[id]||[],total=s.opinion[id]||0,known=history.reduce((n,x)=>n+x[1],0);return [['Starting / legacy relationship',total-known],...history]}
 function recordOpinion(s,id,delta,reason){s.opinion[id]=(s.opinion[id]||0)+delta;s.opinionHistory??={};(s.opinionHistory[id]??=[]).push([reason,delta])}
-function publicPolicy(data,type){const e=data,urban=Math.max(0,Math.min(1,(e.industry||0)/100)),traditional=Math.max(0,Math.min(1,(e.agriculture||0)/100)),strict=Math.max(0,Math.min(1,.45+traditional*.45-urban*.25));const shares={youth:.22,working:.53,older:.25};const pref={drink16:.55-strict*.45,drink18:.65-strict*.2,drink21:.35+strict*.45,drinkfree:.50-strict*.45,drinkban:.12+strict*.55,rail:.35+traditional*.45-urban*.15,schools:.55+(100-(e.education||0))*.002,roads:.55+(100-(e.infrastructure||0))*.002,taxes:.45+(50-(e.wealth||0))*.003};return Math.round(100*Math.max(0,Math.min(1,pref[type]??.5)))}
+function publicPolicy(data,type){const e=data,urban=Math.max(0,Math.min(1,(e.industry||0)/100)),traditional=Math.max(0,Math.min(1,(e.agriculture||0)/100)),strict=Math.max(0,Math.min(1,.45+traditional*.45-urban*.25));const pref={drink16:.55-strict*.45,drink18:.65-strict*.2,drink21:.35+strict*.45,drinkfree:.50-strict*.45,drinkban:.12+strict*.55,rail:.35+traditional*.45-urban*.15,schools:.55+(100-(e.education||0))*.002,roads:.55+(100-(e.infrastructure||0))*.002,taxes:.45+(50-(e.wealth||0))*.003};return Math.round(100*Math.max(0,Math.min(1,pref[type]??.5)))}
 function fiscal(s){return s.fiscal??(s.fiscal={cash:500000,revenue:0,expense:0,projects:[],lastMonth:0})}
-function fundPolicy(s,b){const f=fiscal(s);if(b.type==='taxes'){statute(s).taxMultiplier*=1.05;return}if(!['roads','schools'].includes(b.type))return;const rows=Object.entries(constituencyData).sort((a,b)=>(b[1].population*(100-b[1][b.type==='roads'?'infrastructure':'education']))-(a[1].population*(100-a[1][b.type==='roads'?'infrastructure':'education'])));const cost=20000;for(const [key] of rows.slice(0,3)){if(f.cash<cost)break;f.cash-=cost;f.expense+=cost;f.projects.push({county:key,type:b.type,start:s.day,finish:s.day+180,cost,status:'building'})}}
-function fiscalTick(s){if(s.autonomy===false)return;const f=fiscal(s);for(const p of f.projects)if(p.status==='building'&&s.day>=p.finish){p.status='complete';log(s,'Public '+p.type+' project completed in '+p.county)}if(s.day%30===0){let revenue=0;for(const [key,data] of Object.entries(constituencyData)){const completed=f.projects.filter(p=>p.county===key&&p.status==='complete').length;revenue+=Math.round(data.population*(.015+(data.wealth+completed*3)*.0015)*statute(s).taxMultiplier)}const expense=Math.round(revenue*.70);f.cash+=revenue-expense;f.revenue=revenue;f.expense=expense;f.lastMonth=s.day}}
+function fundPolicy(s,b){const f=fiscal(s);if(b.type==='taxes'){statute(s).taxMultiplier*=1.05;return}if(!['roads','schools'].includes(b.type))return;const rows=Object.entries(constituencyData).sort((a,b)=>(b[1].population*(100-b[1][b.type==='roads'?'infrastructure':'education']))-(a[1].population*(100-a[1][b.type==='roads'?'infrastructure':'education'])));const cost=20000;for(const [key] of rows.slice(0,3)){if(f.cash<cost)break;f.cash-=cost;f.capitalSinceClose=(f.capitalSinceClose||0)+cost;f.projects.push({county:key,type:b.type,start:s.day,finish:s.day+180,cost,status:'building'})}}
+function fiscalTick(s){if(s.autonomy===false)return;const f=fiscal(s);for(const p of f.projects)if(p.status==='building'&&s.day>=p.finish){p.status='complete';log(s,'Public '+p.type+' project completed in '+p.county)}if(s.day%30===0){let revenue=0;for(const [key,data] of Object.entries(constituencyData)){const bonus=developmentBonus(s,key),growth=Math.pow(1+.0005+(data.infrastructure+bonus.infrastructure)*.000025+data.industry*.00002,Math.floor(s.day/30));revenue+=Math.round(data.population*growth*(.015+Math.min(100,data.wealth+bonus.wealth)*.0015)*statute(s).taxMultiplier)}const expense=Math.round(revenue*.70);f.cash+=revenue-expense;f.revenue=revenue;f.expense=expense+(f.capitalSinceClose||0);f.capitalSinceClose=0;f.lastMonth=s.day}}
 function developmentBonus(s,key){const rows=fiscal(s).projects.filter(p=>p.county===key&&p.status==='complete');return {wealth:rows.length*3,infrastructure:rows.filter(p=>p.type==='roads').length*8,education:rows.filter(p=>p.type==='schools').length*8}}
 function npcInfluence(s){const l=legislature(s);l.influence??={};if(!inSession(s)||s.day%7!==0)return;const bills=pendingBills(s).filter(b=>b.stage==='committee'||b.stage==='floor');if(!bills.length)return;const b=bills[hash('influence:'+s.day)%bills.length],pool=voters(s,b).filter(c=>c.id!==player(s).id&&c.id!==b.sponsor);if(!pool.length)return;const c=pool[hash('target:'+s.day)%pool.length];const key=b.id+':'+c.id;if((l.influence[key]||0)>=12)return;l.influence[key]=(l.influence[key]||0)+4;log(s,character(b.sponsor)?.name+' lobbied '+c.name+' on '+b.title)}
 
