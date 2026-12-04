@@ -49,5 +49,14 @@ test('reciprocal endorsement is recorded and cannot be sold twice',()=>{
  const s=E.initial();E.createGoal(s,'committee');E.createGoal(s,'rail');s.opinion.a=1000;const [g,h]=E.activeGoals(s),target=E.ambitions(E.character('a'))[0];
  assert.equal(E.negotiate(s,'a',g.id,{kind:'reciprocal',target}).accepted,true);
  assert.equal(E.offerCheck(s,'a',h.id,{kind:'reciprocal',target}).ok,false);
- assert.equal(E.diplomacy(s).npcSupport['a:'+target],1);
+ const deal=E.diplomacy(s).deals[0];assert.equal(deal.status,'pending');assert.equal(E.diplomacy(s).npcSupport['a:'+target],undefined);assert.equal(E.fulfillDeal(s,deal.id),true);assert.equal(E.diplomacy(s).npcSupport['a:'+target],1);assert.equal(s.opinion.a,1008);assert.equal(E.fulfillDeal(s,deal.id),false);
+});
+
+test('diplomacy is deterministic and opinion changes the verdict at zero',()=>{
+ const s=E.initial();E.createGoal(s,'rail');const g=E.activeGoals(s)[0],offer={kind:'none'};
+ s.opinion.a=0;const initial=E.offerCheck(s,'a',g.id,offer);assert.equal(initial.accepts,initial.score>=0);
+ s.opinion.a=-initial.score-1;const no=E.offerCheck(s,'a',g.id,offer);assert.equal(no.score,-1);assert.equal(no.accepts,false);
+ const seed=s.seed;assert.equal(E.negotiate(s,'a',g.id,offer).accepted,false);assert.equal(s.seed,seed);
+ s.opinion.a+=1;const yes=E.offerCheck(s,'a',g.id,offer);assert.equal(yes.score,0);assert.equal(yes.accepts,true);
+ assert.equal(E.negotiate(s,'a',g.id,offer).accepted,true);assert.equal(s.seed,seed);
 });
