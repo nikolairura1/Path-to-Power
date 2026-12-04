@@ -184,3 +184,16 @@ test('party convention campaign resolves leadership and rule proposals autonomou
  while(E.currentEvent(s))E.answerEvent(s,'ok');for(let i=0;i<14;i++){E.advance(s);while(E.currentEvent(s))E.answerEvent(s,'ok')}
  assert.equal(E.partyContest(s,'Democrat').status,'resolved');assert.equal(E.parties(s).Democrat.conventions.length,1);assert.ok(E.partyContest(s,'Democrat').proposals[0].total>0);
 });
+
+test('economic summary stays an array after financial settlement',()=>{
+ E.configureConstituencies({a:{id:'a',population:10000,settlements:[]}});const s=E.startObserver();for(let i=0;i<30;i++)E.advance(s);assert.ok(!Array.isArray(E.fiscal(s).counties));assert.ok(Array.isArray(E.economicSummary(s).counties));assert.equal(E.economicSummary(s).counties.sort((a,b)=>a.tax-b.tax).length,1);
+});
+test('party aliases are merged and executive promises settle on actual signature',()=>{
+ E.configureRoster([{character_id:'tx-lrl:1',name:'One',party:'Democratic',session:28,chamber:'house',district:'1',counties:['A']},{character_id:'tx-lrl:2',name:'Two',party:'Democrat',session:28,chamber:'house',district:'2',counties:['A']}]);const s=E.startCareer('tx-lrl:governor-sayers');s.answered=true;s.autonomy=false;s.opinion['tx-lrl:1']=100;
+ assert.equal(E.character('tx-lrl:1').party,'Democrat');assert.ok(!E.parties(s).Democratic);
+ const bills=E.legislature(s).bills,b={id:'b1',type:'farm',title:'Farm Act',sponsor:'tx-lrl:1',stage:'governor',status:'pending',chamber:'house',terms:{monthlyPerFarmer:.5},rollcalls:[],votes:{},voteDay:0};bills.push(b,{id:'b2',type:'roads',title:'Road Act',sponsor:'tx-lrl:2',stage:'floor',status:'pending',chamber:'house',votes:{},voteDay:100});assert.ok(E.billGoal(s,'b2'));const g=E.activeGoals(s)[0];assert.ok(E.negotiate(s,'tx-lrl:1',g.id,{kind:'signbill',target:'b1'}).accepted);assert.ok(E.billBriefing(s,b).effect.includes('0.50'));E.advance(s);assert.equal(E.currentEvent(s).kind,'governor');assert.ok(E.answerEvent(s,'sign'));assert.equal(E.diplomacy(s).deals[0].status,'fulfilled');
+});
+test('private citizen trades convention vote for legislative support',()=>{
+ E.configureRoster(Array.from({length:5},(_,i)=>({character_id:'tx-lrl:'+i,name:'Member '+i,party:'Democrat',session:28,chamber:'house',district:String(i+1),counties:['A']})));const s=E.startCareer('tx-lrl:4');s.answered=true;E.electionState(s).officeLost=true;E.electionState(s).officeholders={'tx-lrl:4':'tx-lrl:challenger:tx-lrl:4'};s.day=Math.round((Date.parse('1904-06-28')-Date.parse('1902-11-05'))/86400000)-1;E.advance(s);while(E.currentEvent(s))E.answerEvent(s,'ok');
+ const e=E.partyContest(s,'Democrat'),id=e.candidates[0];s.opinion[id]=100;E.legislature(s).bills.push({id:'b1',type:'roads',title:'Road Act',sponsor:id,chamber:'house',stage:'draft',status:'pending',votes:{}});assert.ok(E.billGoal(s,'b1'));assert.ok(E.negotiate(s,id,E.activeGoals(s)[0].id,{kind:'partyvote',target:id}).accepted);assert.ok(E.supportPartyChair(s,'Democrat',id));for(let i=0;i<14;i++){E.advance(s);while(E.currentEvent(s))E.answerEvent(s,'ok')}assert.equal(E.diplomacy(s).deals[0].status,'fulfilled');
+});
