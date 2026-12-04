@@ -64,8 +64,8 @@ function baseline(data){
  const development=clamp((industry+infrastructure+education+wealth)/4);
  return {population,wealth:round(wealth),agriculture:round(agriculture),industry:round(industry),infrastructure:round(infrastructure),education:round(education),development:round(development)};
 }
-function economy(data,day,bonus=null){
- const b=baseline(data.economicCounty||data),share=data.economicCounty?Math.max(0,Number(data.population)||0)/Math.max(1,data.economicCounty.population):1,months=Math.max(0,Math.floor(day/30));
+function economy(data,day,bonus=null){return economyFromBaseline(baseline(data.economicCounty||data),day,bonus,data.economicCounty?Math.max(0,Number(data.population)||0)/Math.max(1,data.economicCounty.population):1)}
+function economyFromBaseline(base,day,bonus=null,share=1){const b={...base},months=Math.max(0,Math.floor(day/30));
  // Recalculate from the immutable baseline: viewing a holding has no effect.
  // A thirty-day simulation month avoids calendar-dependent drift.
  for(let i=0;i<months&&i<2400;i++){
@@ -186,7 +186,7 @@ function fulfillDeal(s,id,actualVote=false){
  recordOpinion(s,deal.person,8,'Honored promise');d.credibility=Math.min(60,d.credibility+3);log(s,'Kept endorsement promise to '+character(deal.person)?.name+'.');return true;
 }
 function cancelGoal(s,id){const g=activeGoals(s).find(x=>x.id===id);if(!g||s.event)return false;for(const x of diplomacy(s).deals.filter(x=>x.goal===id&&x.status==='pending'))breakDeal(s,x.id);g.status='abandoned';log(s,'Abandoned '+GOALS[g.type].title);return true}
-function tickDiplomacy(s){const d=diplomacy(s);for(const deal of d.deals.filter(x=>x.status==='pending')){const o=deal.obligation;if(deal.kind==='reciprocal'&&s.day>=(o?.deadline??deal.day+365)){deal.status='expired';log(s,'Policy promise expired: '+character(deal.person)?.name)}else if(o?.kind==='appointment'){if(s.day>=o.deadline)breakDeal(s,deal.id);else if(!deal.reminded&&s.day>=deal.day+30){deal.reminded=true;notify(s,'Outstanding appointment promise','You promised '+character(deal.person)?.name+' the chair of '+COMMITTEES[o.subject]+'.')}}}if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';recordOpinion(s,job.person,5,'Staff favor completed');d.credibility=Math.min(60,d.credibility+2);d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
+function tickDiplomacy(s){const d=diplomacy(s);for(const x of d.incoming||[])if(x.status==='pending'&&x.kind==='policy'&&s.day>=x.day+365)x.status='expired';for(const deal of d.deals.filter(x=>x.status==='pending')){const o=deal.obligation;if(deal.kind==='reciprocal'&&s.day>=(o?.deadline??deal.day+365)){deal.status='expired';log(s,'Policy promise expired: '+character(deal.person)?.name)}else if(o?.kind==='appointment'){if(s.day>=o.deadline)breakDeal(s,deal.id);else if(!deal.reminded&&s.day>=deal.day+30){deal.reminded=true;notify(s,'Outstanding appointment promise','You promised '+character(deal.person)?.name+' the chair of '+COMMITTEES[o.subject]+'.')}}}if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';recordOpinion(s,job.person,5,'Staff favor completed');d.credibility=Math.min(60,d.credibility+2);d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
  for(const g of activeGoals(s)){if(['bill','speaker','chair'].includes(g.subject?.kind))continue;const p=goalProgress(s,g);if(p.support>=p.required&&p.days>=p.requiredDays&&!d.deals.some(x=>x.goal===g.id&&x.status==='pending')){g.status='completed';s.publicStanding+=10;d.credibility=Math.min(60,d.credibility+3);log(s,'Coalition secured: '+GOALS[g.type].title+' (+10 public standing).');}}
 }
 
@@ -364,7 +364,7 @@ function endorseCandidate(s,id,items){
  log(s,'Withdrew and endorsed '+character(id).name+' in exchange for '+items.length+' commitments.');return true;
 }
 function resolveIncoming(s,b,votes){
- for(const x of diplomacy(s).incoming||[]){if(x.status!=='pending')continue;if(x.kind==='bill'&&x.target===b.id&&Object.hasOwn(votes,x.person)){x.status=votes[x.person]==='yes'?'fulfilled':'broken';log(s,character(x.person)?.name+' '+x.status+' promised vote on '+b.title)}if(x.kind==='policy'&&x.target===b.type&&Object.hasOwn(votes,x.person)&&votes[x.person]==='no'){x.status='broken';log(s,character(x.person)?.name+' contradicted their policy pledge')}}
+ for(const x of diplomacy(s).incoming||[]){if(x.status!=='pending')continue;if(x.kind==='bill'&&x.target===b.id&&Object.hasOwn(votes,x.person)){x.status=votes[x.person]==='yes'?'fulfilled':'broken';log(s,character(x.person)?.name+' '+x.status+' promised vote on '+b.title)}if(x.kind==='policy'&&s.day>=x.day+365){x.status='expired';continue}if(x.kind==='policy'&&x.target===b.type&&Object.hasOwn(votes,x.person)&&votes[x.person]==='no'){x.status='broken';log(s,character(x.person)?.name+' contradicted their policy pledge')}}
 }
 
 function speakerSeats(s,candidate=player(s).id){const e=institutions(s).house.election;if(!e)return [];return chamberMembers(s,'house').map(c=>{const choice=e.status==='completed'?e.votes[c.id]:speakerChoice(s,c,e),score=speakerScore(s,c,candidate)-Math.max(...e.candidates.filter(id=>id!==candidate).map(id=>speakerScore(s,c,id)),0),committed=!!activeGoals(s).find(g=>g.subject?.kind==='speaker')?.support.includes(c.id);return {id:c.id,choice,vote:choice===candidate?'yes':choice?'no':'abstain',score,committed,marginal:e.status==='pending'&&!committed&&c.id!==player(s).id&&Math.abs(score)<=12,factors:[['Relative support for player',score]]}})}
@@ -430,8 +430,7 @@ function fiscalTick(s){
  if(s.day%30!==0)return;
  f.counties??={};const law=statute(s),rows=[];
  for(const [key,data] of Object.entries(constituencyData)){
-  const bonus=developmentBonus(s,key),growth=Math.pow(1+.0005+(data.infrastructure+bonus.infrastructure)*.000025+data.industry*.00002,Math.floor(s.day/30));
-  const local={...data,population:Math.round(data.population*growth),wealth:clamp(data.wealth+bonus.wealth)};
+  const local=economyFromBaseline(data,s.day,developmentBonus(s,key));
   rows.push({key,local,...countyFinance(s,key,local)});
  }
  const revenue=rows.reduce((n,r)=>n+r.tax,0),operating=Math.round(revenue*.70),requested=rows.reduce((n,r)=>n+r.scheduledSubsidy,0),available=Math.max(0,f.cash+revenue-operating),paid=Math.min(available,requested);
@@ -440,7 +439,7 @@ function fiscalTick(s){
  f.cash+=revenue-operating-paid;f.revenue=revenue;f.operating=operating;f.subsidies=paid;f.requestedSubsidies=requested;f.expense=operating+paid+(f.capitalSinceClose||0);f.capitalSinceClose=0;f.lastMonth=s.day;
 }
 function developmentBonus(s,key){const f=fiscal(s),rows=f.projects.filter(p=>p.county===key&&p.status==='complete');return {wealth:rows.length*3+(f.counties?.[key]?.wealthBonus||0),infrastructure:rows.filter(p=>p.type==='roads').length*8,education:rows.filter(p=>p.type==='schools').length*8}}
-function economicSummary(s){const f=fiscal(s),rows=Object.entries(constituencyData).map(([key,data])=>({key,...countyFinance(s,key,{...data,wealth:clamp(data.wealth+developmentBonus(s,key).wealth)})}));return {counties:rows,totalIncome:rows.reduce((n,r)=>n+r.monthlyIncome,0),projectedTax:rows.reduce((n,r)=>n+r.tax,0),projectedSubsidy:rows.reduce((n,r)=>n+r.scheduledSubsidy,0),...f}}
+function economicSummary(s){const f=fiscal(s),rows=Object.entries(constituencyData).map(([key,data])=>({key,...countyFinance(s,key,economyFromBaseline(data,s.day,developmentBonus(s,key)))}));return {counties:rows,totalIncome:rows.reduce((n,r)=>n+r.monthlyIncome,0),projectedTax:rows.reduce((n,r)=>n+r.tax,0),projectedSubsidy:rows.reduce((n,r)=>n+r.scheduledSubsidy,0),...f}}
 function npcInfluence(s){const l=legislature(s);l.influence??={};if(!inSession(s)||s.day%7!==0)return;const bills=pendingBills(s).filter(b=>b.stage==='committee'||b.stage==='floor');if(!bills.length)return;const b=bills[hash('influence:'+s.day)%bills.length],pool=voters(s,b).filter(c=>c.id!==player(s).id&&c.id!==b.sponsor);if(!pool.length)return;const c=pool[hash('target:'+s.day)%pool.length];const key=b.id+':'+c.id;if((l.influence[key]||0)>=12)return;l.influence[key]=(l.influence[key]||0)+4;log(s,character(b.sponsor)?.name+' lobbied '+c.name+' on '+b.title)}
 
 function preferences(s){return s.preferences??(s.preferences={partyLine:false,otherResults:true})}
