@@ -38,3 +38,9 @@ The engine owns daily progression, seeded randomness, staff assignments, politic
 10. v1.0 validated Texas 1902–1920 sandbox; national expansion thereafter.
 
 Every release must preserve working map navigation, explicit data provenance, and deterministic game state. No mandatory runtime AI calls.
+
+
+## Political agreements and objectives
+The diplomatic acceptance rule is deterministic: sum of modifiers >= 0 means acceptance, otherwise refusal. Donor consent is a separate deterministic decision. No random rerolls of identical offers. Any future hidden factors must be stable, context-dependent modifiers rather than random checks.
+Active goals must ultimately reference concrete institutional objects: bill ID and requested vote, committee ID and candidate, nomination and contest, etc. An agreement records a specific obligation, beneficiary and outcome; actual votes or other institutional actions fulfill or breach that obligation, affecting personal opinion and public credibility. Current policy and committee goals and manual endorsement fulfillment are temporary prototypes until the legislative mechanism exists. Staff promises already consume actual staff time.
+Character selection uses the historical House/Senate map. Player mode distinguishes sitting and incoming territories using session-level county memberships until dated terms and exact district boundaries are available.
