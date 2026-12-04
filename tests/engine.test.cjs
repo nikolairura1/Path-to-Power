@@ -24,7 +24,7 @@ test('precinct economies preserve county totals and bounded weighted ratings at 
 
 test('historical careers use historical contacts and preserve relationships in saves',()=>{
  const terms=[{character_id:'tx-lrl:1',name:'Example A',party:'Democrat',session:27,chamber:'house',district:'1',counties:['A']},{character_id:'tx-lrl:2',name:'Example B',party:'Democrat',session:28,chamber:'house',district:'2',counties:['B']}];
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.equal(E.contacts(s).length,1);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.contacts(s)[0]).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
+ E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.deepEqual(E.contacts(s).map(c=>c.id).sort(),['tx-lrl:2','tx-lrl:governor-sayers']);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.character('tx-lrl:2')).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
 });
 
 test('three active goals, negotiated support and staff capacity',()=>{
@@ -66,7 +66,7 @@ test('concrete bill votes resolve promises and restrict voting to the sitting ch
  E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');
  const own=E.introduceBill(s,'rail','Test railway bill');assert.ok(own);E.answerEvent(s,'ok');delete own.stage;own.voteDay=30;assert.equal(E.billGoal(s,own.id),true);
  const goal=E.activeGoals(s)[0];assert.equal(goal.subject.id,own.id);assert.equal(E.offerCheck(s,'tx-lrl:5',goal.id,{kind:'none'}).ok,false);
- const npc=E.contacts(s).find(c=>c.id!=='tx-lrl:5'&&E.ambitions(c).some(k=>Object.hasOwn(E.BILL_TYPES,k)));
+ const npc=E.contacts(s).find(c=>E.chamberOf(c)==='house'&&E.ambitions(c).some(k=>Object.hasOwn(E.BILL_TYPES,k)));
  const type=E.ambitions(npc).find(k=>Object.hasOwn(E.BILL_TYPES,k));
  const other=E.npcBill(s,npc.id,type);assert.ok(other);delete other.stage;other.voteDay=30;
  s.opinion[npc.id]=100;assert.equal(E.negotiate(s,npc.id,goal.id,{kind:'billvote',target:other.id}).accepted,true);
