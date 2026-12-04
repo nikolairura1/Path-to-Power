@@ -14,36 +14,26 @@
 <aside id="holding" class="drawer" hidden><button class="close-drawer" aria-label="Close">×</button><h2>Local holding</h2><div id="holding-body"><p>Select a county or precinct on the map.</p></div></aside><aside id="ledger" class="drawer" hidden><button class="close-drawer" aria-label="Close">×</button><h2>Political ledger</h2><div id="log"></div></aside>
 <div class="mapbar"><div class="atlas-controls"><input type="hidden" id="atlas-layer" value="congress"><div id="map-tabs" role="tablist" aria-label="Map layer"><button type="button" role="tab" data-layer="state" aria-selected="false" tabindex="-1">State</button><button type="button" role="tab" data-layer="congress" aria-selected="true" tabindex="0">U.S. House</button><button type="button" role="tab" data-layer="house" aria-selected="false" tabindex="-1">State House</button><button type="button" role="tab" data-layer="senate" aria-selected="false" tabindex="-1">State Senate</button><button type="button" role="tab" data-layer="county" aria-selected="false" tabindex="-1">Counties</button><button type="button" role="tab" data-layer="precinct" aria-selected="false" tabindex="-1">Precincts</button></div><button id="atlas-overview">Reset view</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button></div><p id="atlas-status" role="status">Loading atlas…</p><small id="atlas-unit">Scroll to zoom · drag to pan</small></div><div id="event" hidden></div><div id="map" hidden></div><p id="unit" hidden></p></main>
 <script>window.openGamePanel=function(id){document.querySelectorAll('.drawer').forEach(p=>p.hidden=p.id!==id);};document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>{const p=document.getElementById(b.dataset.panel);if(!p.hidden)p.hidden=true;else window.openGamePanel(p.id)});document.querySelectorAll('.close-drawer').forEach(b=>b.onclick=()=>b.parentElement.hidden=true);document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.drawer').forEach(p=>p.hidden=true)});</script>
-<script>
+<script src="engine.js"></script><script>
 'use strict';
-const chars=[
-{id:'p',name:'Thomas Whitfield',education:'University of Texas',profession:'Attorney',years:8,party:'Democratic',office:'Representative-elect'},
-{id:'a',name:'Edward Callahan',education:'None',profession:'Editor',years:15,party:'Democratic',office:'Representative-elect'},
-{id:'b',name:'James Mercer',education:'University of Texas',profession:'Attorney',years:17,party:'Democratic',office:'Representative-elect'},
-{id:'c',name:'Robert Hale',education:'Baylor',profession:'Merchant',years:12,party:'Republican',office:'Representative-elect'}];
-
-function initial(){return {version:1,day:0,seed:1902,money:480,opinion:{a:0,b:0,c:0},support:[],task:'Cultivate contacts',taskDays:0,event:false,answered:false,publicStanding:0,log:['The election has concluded. The next legislative session approaches.']}}
-let s=initial(),paused=true,timer;const $=id=>document.getElementById(id);
-function rng(){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296}
-function date(){return new Date(Date.UTC(1902,10,5+s.day)).toISOString().slice(0,10)}
-function log(x){s.log.unshift(date()+' — '+x);s.log=s.log.slice(0,100)}
-function factors(c){return [['Base reluctance',-30],['Same party',c.party===chars[0].party?15:0],['Shared education',c.education===chars[0].education?10:0],['Shared profession',c.profession===chars[0].profession?5:0],['Legal experience',Math.min(16,chars[0].years*2)],['Personal relationship',s.opinion[c.id]],['Already committed',s.support.includes(c.id)?-100:0]]}
-function score(c){return factors(c).reduce((n,x)=>n+x[1],0)}
+const E=window.PTP,chars=E.characters;
+let s=E.initial(),paused=true,timer;const $=id=>document.getElementById(id);
+const date=()=>E.date(s),log=x=>E.log(s,x),factors=c=>E.factors(s,c),score=c=>E.score(s,c);
 function contact(){return chars.find(c=>c.id===$('contact').value)||chars[1]}
 function render(){ $('date').textContent=date();$('pause').textContent=paused?'Play':'Pause';
 $('profile').innerHTML='<h3>'+chars[0].name+'</h3><p>'+chars[0].office+'<br>'+chars[0].education+'<br>'+chars[0].years+' years legal practice</p><div class="line"><span>Campaign funds</span><b>$'+s.money+'</b></div><div class="line"><span>Public standing</span><b>'+s.publicStanding+'</b></div><div class="line"><span>Supporters</span><b>'+s.support.length+'</b></div>';
 $('party').textContent='Democratic Party · Convention nominations (fixture)';
 $('staff').innerHTML='<p>Personal secretary</p><select id="task"><option>Cultivate contacts</option><option>Raise funds</option><option>Research legislation</option></select><p><small>Assignment progress: '+s.taskDays+'/7 days</small></p>';
-$('task').value=s.task;$('task').onchange=e=>{s.task=e.target.value;s.taskDays=0;render()};
+$('task').value=s.task;$('task').onchange=e=>{E.assign(s,e.target.value);render()};
 const c=contact();$('factors').innerHTML=factors(c).map(([n,v])=>'<div class="line"><span>'+n+'</span><b class="'+(v<0?'bad':'good')+'">'+(v>0?'+':'')+v+'</b></div>').join('')+'<p>Acceptance: <b>'+score(c)+'</b></p>';
 $('request').disabled=s.support.includes(c.id);
 $('log').replaceChildren(...s.log.map(x=>{const p=document.createElement('p');p.textContent=x;return p}));
 $('event').hidden=!s.event;if(s.event){$('event').innerHTML='<h3>The railroad question</h3><p>Farmers request stronger freight-rate regulation. Business supporters warn of the costs.</p><small>Adviser: a compromise may protect our relationships, but neither side will be entirely satisfied.</small><button data-choice="0">Support stronger regulation</button><button data-choice="1">Propose a compromise</button><button data-choice="2">Oppose new regulation</button>';$('event').querySelectorAll('button').forEach(b=>b.onclick=()=>resolve(Number(b.dataset.choice)))}
 }
-function tick(){if(s.event)return;s.day++;s.taskDays++;if(s.taskDays>=7){s.taskDays=0;if(s.task==='Raise funds'){s.money+=40;log('Secretary secured $40 in support.')}else if(s.task==='Cultivate contacts'){s.opinion.a+=3;s.opinion.b+=3;log('Secretary improved legislative relationships.')}else{log('Secretary prepared a legislative briefing.')}}if(!s.answered&&s.day>=5){s.event=true;paused=true}render()}
-function resolve(i){s.publicStanding+=[8,3,-5][i];s.opinion.b+=[-8,2,8][i];s.event=false;s.answered=true;log(['Endorsed stronger railroad regulation.','Proposed a railroad compromise.','Opposed new railroad regulation.'][i]);render()}
+function tick(){E.advance(s);if(s.event)paused=true;render()}
+function resolve(i){E.resolve(s,i);render()}
 for(const c of chars.slice(1)){const o=document.createElement('option');o.value=c.id;o.textContent=c.name+' — '+c.profession;$('contact').append(o)}
-$('contact').onchange=render;$('pause').onclick=()=>{paused=!paused;render()};$('step').onclick=()=>{paused=true;tick()};$('request').onclick=()=>{const c=contact();if(s.support.includes(c.id))return;const accepted=rng()<1/(1+Math.exp(-score(c)/8));if(accepted)s.support.push(c.id);else s.opinion[c.id]-=4;log(c.name+(accepted?' promised committee support.':' refused committee support.'));render()};
-$('save').onclick=()=>{try{localStorage.setItem('path-to-power-v1',JSON.stringify(s));log('Game saved.')}catch(e){log('Save failed: '+e.message)}render()};$('load').onclick=()=>{try{const raw=localStorage.getItem('path-to-power-v1');if(!raw)return;const candidate=JSON.parse(raw);if(candidate.version!==1)throw Error('Unsupported save version');s=candidate;paused=true;render();window.refreshHolding?.()}catch(e){log('Load failed: '+e.message);render()}};
+$('contact').onchange=render;$('pause').onclick=()=>{paused=!paused;render()};$('step').onclick=()=>{paused=true;tick()};$('request').onclick=()=>{E.request(s,contact().id);render()};
+$('save').onclick=()=>{try{localStorage.setItem('path-to-power-v1',E.serialize(s));log('Game saved.')}catch(e){log('Save failed: '+e.message)}render()};$('load').onclick=()=>{try{const raw=localStorage.getItem('path-to-power-v1');if(!raw)return;s=E.deserialize(raw);paused=true;render();window.refreshHolding?.()}catch(e){log('Load failed: '+e.message);render()}};
 function loop(){if(!paused)tick();timer=setTimeout(loop,[1000,600,300,120,45][Number($('speed').value)-1])}window.holdingGameState=()=>s;window.holdingGameDate=date;window.holdingGameLog=x=>{log(x);render()};render();loop();
 </script><script src="holdings.js"></script><script src="atlas.js?v=layer-fix-2"></script></html>
