@@ -1,0 +1,27 @@
+name: Import Texas legislative districts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/import_legislative_bulk.py
+      - .github/workflows/legislative-bulk.yml
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4
+      - run: python scripts/import_legislative_bulk.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/game/state-legislature-terms.json
+          git diff --cached --quiet || git commit -m "Cache bulk legislative terms"
+          git pull --rebase origin main
+          git push origin HEAD:main
