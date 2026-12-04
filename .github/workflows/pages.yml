@@ -113,6 +113,7 @@ jobs:
             page.on('pageerror',e=>console.error(e));
             await page.goto('http://localhost:8765/');
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length>0,{},{timeout:30000});
+            await page.waitForFunction(()=>document.querySelector('#atlas-map [data-city="Austin"]'),{},{timeout:90000});
             await page.locator('#atlas-layer').selectOption('county');
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===254,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map [data-precinct-overlay]').length===254,{},{timeout:90000});
