@@ -139,7 +139,7 @@ function offerCheck(s,id,goalId,offer){
  if(g?.subject?.kind==='bill'&&chamberOf(c)!==legislature(s).bills.find(b=>b.id===g.subject.id)?.chamber)return {ok:false,reason:'This politician cannot vote in that chamber'};
  if(!c||!g||s.event||g.support.includes(id))return {ok:false,reason:'Unavailable or already committed'};
  
- const f=factors(s,c).filter(x=>x[0]!=='Already committed');f.push(['Credibility',d.credibility],['Shared objective',ambitions(c).includes(g.type)?18:0]);
+ const f=factors(s,c).filter(x=>x[0]!=='Already committed');if(g.subject?.kind==='bill'){const b=legislature(s).bills.find(b=>b.id===g.subject.id);if(b)f.push(['Bill-specific policy position',Math.round(billIntention(s,b,c).score*.65)])}f.push(['Credibility',d.credibility],['Shared objective',ambitions(c).includes(g.type)?18:0]);
  if(offer.kind==='billvote'){const b=pendingBills(s).find(b=>b.id===offer.target&&b.sponsor===id);if(!b||b.id===g.subject?.id||b.chamber!==chamberOf(player(s))||d.deals.some(x=>x.obligation?.subject===b.id&&x.person===id&&x.status!=='broken'))return {ok:false,reason:'Unavailable bill or existing promise'};f.push(['Promise a yes vote on their bill',35]);}else if(offer.kind==='reciprocal'){
    if(!ambitions(c).includes(offer.target)||d.deals.some(x=>x.person===id&&x.kind==='reciprocal'&&x.target===offer.target&&x.status!=='broken'))return {ok:false,reason:'Reciprocal support already offered or invalid'};
    f.push(['Reciprocal endorsement',35]);
@@ -213,11 +213,30 @@ function npcBill(s,id,type){
  const b={id:'bill-'+(++l.sequence),type,title:BILL_TYPES[type],chamber:ch,sponsor:id,introduced:s.day,voteDay:s.day+30,status:'pending',votes:{}};
  l.bills.push(b);log(s,c.name+' introduced '+b.title+'.');return b;
 }
+
+let constituencyData={};
+function configureConstituencies(counties){const next={};for(const [key,value] of Object.entries(counties||{})){if(Number.isFinite(value.population)&&value.population>=0)next[key]=baseline(value)}const prev=constituencyData;constituencyData=next;return Object.keys(next).length}
+function constituency(c){const term=c.terms?.find(t=>t.session===27),rows=(term?.counties||[]).map(n=>constituencyData[n.toLowerCase().replace(/[^a-z0-9]/g,'')]).filter(Boolean);if(!rows.length)return null;const pop=rows.reduce((n,r)=>n+r.population,0);return Object.fromEntries(['wealth','agriculture','industry','education','infrastructure'].map(k=>[k,rows.reduce((n,r)=>n+r[k]*(pop?r.population:1),0)/(pop||rows.length)]))}
+function billFactors(s,b,c){
+ const sponsor=character(b.sponsor),local=constituency(c),g=activeGoals(s).find(g=>g.subject?.kind==='bill'&&g.subject.id===b.id);
+ const f=[['Base reluctance',-8],['Policy preference',ambitions(c).includes(b.type)?18:-8],['Party alignment',c.party&&c.party!=='Unknown'&&sponsor?.party===c.party?10:-5],['Relationship with sponsor',sponsor?.id===player(s).id?Math.round((s.opinion[c.id]||0)*.6):sponsor?.id===c.id?0:Math.round((hash([c.id,sponsor?.id].sort().join(':'))%31-15)*.6)],['Individual political priorities',hash(c.id+':policy:'+b.type)%21-10]];
+ if(local){const impact={rail:(local.agriculture-local.industry)*.35,schools:(65-local.education)*.35,roads:(65-local.infrastructure)*.35+local.agriculture*.12,taxes:(50-local.wealth)*.4}[b.type]||0;f.push(['Constituency interests',Math.round(impact)])}
+ else f.push(['Constituency data unavailable',0]);
+ return f;
+}
+function billIntention(s,b,c){
+ if(b.status!=='pending')return {vote:b.votes[c.id]||'abstain',score:null,committed:false,factors:[]};
+ const f=billFactors(s,b,c),score=f.reduce((n,x)=>n+x[1],0),g=activeGoals(s).find(g=>g.subject?.kind==='bill'&&g.subject.id===b.id),committed=!!g?.support.includes(c.id);
+ const vote=c.id===player(s).id?(b.votes[c.id]||'abstain'):(c.id===b.sponsor||committed||score>=0?'yes':'no');
+ return {vote,score,committed,factors:f,marginal:!committed&&c.id!==b.sponsor&&c.id!==player(s).id&&Math.abs(score)<=12};
+}
+function forecastBill(s,b){const tally={yes:0,no:0,abstain:0},members=chamberMembers(s,b.chamber);const seats=members.map(c=>{const intention=billIntention(s,b,c);tally[intention.vote]++;return {id:c.id,...intention}});return {seats,tally,required:Math.floor(members.length/2)+1,marginal:seats.filter(x=>x.marginal).sort((a,b)=>Math.abs(a.score)-Math.abs(b.score))}}
+
 function resolveBill(s,b){
  const members=chamberMembers(s,b.chamber),d=diplomacy(s),g=activeGoals(s).find(g=>g.subject?.kind==='bill'&&g.subject.id===b.id);
  const votes={};for(const c of members){
   if(c.id===player(s).id)votes[c.id]=b.votes[c.id]||'abstain';
-  else votes[c.id]=(c.id===b.sponsor||g?.support.includes(c.id)||ambitions(c).includes(b.type))?'yes':'no';
+  else votes[c.id]=billIntention(s,b,c).vote;
  }
  b.votes=votes;b.tally={yes:0,no:0,abstain:0};for(const v of Object.values(votes))b.tally[v]++;
  b.status=b.tally.yes>members.length/2?'passed':'failed';
@@ -236,5 +255,5 @@ function propose(s,id,title,type){
  if(rec.projects.some(p=>p.type===type))return false;
  const p=PROJECTS[type];rec.projects.push({type,status:'Proposed',date:date(s),durationDays:p.days});log(s,p.name+' proposed for '+title);return true;
 }
-return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose,GOALS,DONORS,diplomacy,activeGoals,createGoal,ambitions,goalProgress,offerCheck,negotiate,breakDeal,fulfillDeal,cancelGoal,BILL_TYPES,legislature,chamberOf,chamberMembers,introduceBill,billGoal,goalTitle,pendingBills,voteBill,npcBill});
+return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose,GOALS,DONORS,diplomacy,activeGoals,createGoal,ambitions,goalProgress,offerCheck,negotiate,breakDeal,fulfillDeal,cancelGoal,BILL_TYPES,legislature,chamberOf,chamberMembers,configureConstituencies,billFactors,billIntention,forecastBill,introduceBill,billGoal,goalTitle,pendingBills,voteBill,npcBill});
 });
