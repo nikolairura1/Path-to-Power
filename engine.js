@@ -19,5 +19,48 @@ function resolve(s,i){if(!s.event||!Number.isInteger(i)||i<0||i>2)return false;s
 function request(s,id){const c=characters.find(c=>c.id===id&&id!=='p');if(!c||s.support.includes(id)||s.event)return null;const accepted=rng(s)<1/(1+Math.exp(-score(s,c)/8));if(accepted)s.support.push(id);else s.opinion[id]-=4;log(s,c.name+(accepted?' promised committee support.':' refused committee support.'));return accepted}
 function serialize(s){return JSON.stringify(s)}
 function deserialize(raw){const s=JSON.parse(raw);if(!s||![1,VERSION].includes(s.version))throw Error('Unsupported save version');if(!Number.isInteger(s.day)||s.day<0||s.day>1000000||!Number.isInteger(s.seed)||s.seed<0||s.seed>4294967295||!Number.isFinite(s.money)||!Number.isFinite(s.publicStanding)||!TASKS.includes(s.task)||!Number.isInteger(s.taskDays)||s.taskDays<0||s.taskDays>6||!Array.isArray(s.support)||!s.support.every(id=>['a','b','c'].includes(id))||new Set(s.support).size!==s.support.length||!Array.isArray(s.log)||!s.log.every(x=>typeof x==='string')||!['a','b','c'].every(id=>Number.isFinite(s.opinion?.[id]))||typeof s.event!=='boolean'||typeof s.answered!=='boolean')throw Error('Invalid save state');if(s.holdings!=null&&(typeof s.holdings!=='object'||Array.isArray(s.holdings)))throw Error('Invalid holdings');s.holdings??={};for(const h of Object.values(s.holdings)){if(!h||!Array.isArray(h.projects))throw Error('Invalid holding projects')}s.version=VERSION;return s}
-return Object.freeze({VERSION,START,TASKS,characters,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize});
+
+// Gameplay calibration, not historical economic observations.
+// One deterministic profile per historical county. Urbanization uses known city
+// population only as a broad signal; no licensed NHGIS extract is distributed.
+const clamp=x=>Math.max(0,Math.min(100,x));
+const round=x=>Math.round(x*100)/100;
+const hash=x=>{let h=2166136261;for(const ch of String(x)){h=Math.imul(h^ch.charCodeAt(0),16777619)}return h>>>0};
+function baseline(data){
+ const population=Math.max(0,Number(data.population)||0);
+ const urban=Math.min(1,(data.settlements||[]).reduce((n,c)=>n+(Number(c.population)||0),0)/Math.max(1,population));
+ const density=clamp(Math.log10(1+population)*16);
+ const variation=(key,span)=>((hash(data.id+':'+key)%1000)/999-.5)*span;
+ const agriculture=clamp(64-urban*45+variation('farm',30));
+ const industry=clamp(8+urban*65+density*.19+variation('industry',16));
+ const infrastructure=clamp(10+urban*50+density*.27+variation('roads',20));
+ const education=clamp(22+urban*35+density*.15+variation('school',16));
+ const wealth=clamp(12+agriculture*.24+industry*.34+infrastructure*.19);
+ const development=clamp((industry+infrastructure+education+wealth)/4);
+ return {population,wealth:round(wealth),agriculture:round(agriculture),industry:round(industry),infrastructure:round(infrastructure),education:round(education),development:round(development)};
+}
+function economy(data,day){
+ const b=baseline(data),months=Math.max(0,Math.floor(day/30));
+ // Recalculate from the immutable baseline: viewing a holding has no effect.
+ // A thirty-day simulation month avoids calendar-dependent drift.
+ for(let i=0;i<months&&i<2400;i++){
+   const growth=.0005+b.infrastructure*.000025+b.industry*.00002;
+   b.population*=1+growth;
+   b.wealth=clamp(b.wealth+(b.industry+b.agriculture-50)*.003);
+   b.industry=clamp(b.industry+b.infrastructure*.002*(1-b.industry/100));
+   b.education=clamp(b.education+b.wealth*.0015*(1-b.education/100));
+   b.development=clamp((b.industry+b.infrastructure+b.education+b.wealth)/4);
+ }
+ b.population=Math.round(b.population);
+ for(const k of ['wealth','agriculture','industry','infrastructure','education','development'])b[k]=round(b[k]);
+ return {...b,monthlyRevenue:Math.round(b.population*(.015+b.wealth*.0015)),interests:{farmers:Math.round(b.agriculture),business:Math.round(b.industry),workers:Math.round(b.industry*.7),professionals:Math.round(b.education*.65)}};
+}
+const PROJECTS=Object.freeze({railroad:{name:'Railroad connection',days:540},road:{name:'Road improvements',days:180},school:{name:'Public school',days:365},water:{name:'Waterworks',days:365}});
+function propose(s,id,title,type){
+ if(s.event||typeof id!=='string'||!id||!Object.hasOwn(PROJECTS,type))return false;
+ const rec=s.holdings[id]??(s.holdings[id]={projects:[]});
+ if(rec.projects.some(p=>p.type===type))return false;
+ const p=PROJECTS[type];rec.projects.push({type,status:'Proposed',date:date(s),durationDays:p.days});log(s,p.name+' proposed for '+title);return true;
+}
+return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,propose});
 });
