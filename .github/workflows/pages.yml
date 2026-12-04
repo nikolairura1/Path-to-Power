@@ -66,6 +66,28 @@ jobs:
               assert not geom.is_empty and geom.geom_type in ('Polygon','MultiPolygon'), county['county']
               features.append({'type':'Feature','properties':{'county':county['county']},'geometry':mapping(geom)})
           assert len(features)==254
+          # Group counties by all their overlapping legislative memberships.
+          from collections import defaultdict
+          terms=json.loads((d/'state-legislature-terms.json').read_text())
+          census=json.loads((d/'census-1900.json').read_text())
+          parents={"47":["Hidalgo","Starr","Zapata"],"109":["El Paso"],"229":["El Paso"],"247":["Duval","Hidalgo","Starr","Zapata"],"249":["Nueces"],"261":["Cameron","Hidalgo"],"273":["Nueces"],"383":["Tom Green"],"385":["Edwards","Bandera","Kerr"],"443":["Pecos"],"489":["Cameron","Hidalgo"]}
+          for ch in ('house','senate'):
+              groups=defaultdict(list)
+              for f in features:
+                  k=str(f['properties']['county'])
+                  names=parents.get(k,[census['county_names'].get(k,'').removeprefix('TX ').removesuffix(' County').strip()])
+                  ds=tuple(sorted({str(t['district']) for t in terms if t['session']==27 and t['chamber']==ch and (set(n.lower() for n in names)&set(n.lower() for n in t['counties']) or (ch=='senate' and k=='5' and t['district']=='13'))},key=int))
+                  groups[ds].append(f)
+              result=[]
+              for ds,fs in groups.items():
+                  geom=union_all([make_valid(shape(f['geometry'])) for f in fs],grid_size=.00001)
+                  if geom.geom_type=='GeometryCollection':
+                      geom=union_all([g for g in geom.geoms if g.geom_type in ('Polygon','MultiPolygon')])
+                  assert not geom.is_empty
+                  result.append({'type':'Feature','properties':{'districts':','.join(ds),'counties':[str(f['properties']['county']) for f in fs]},'geometry':mapping(geom)})
+              assert sum(len(f['properties']['counties']) for f in result)==254
+              print(ch, 'district membership groups:',len(result),'unassigned counties:',len(groups.get((),[])))
+              (d/f'state-{ch}-1902.geojson').write_text(json.dumps({'type':'FeatureCollection','features':result},separators=(',',':')))
           (d/'counties.geojson').write_text(json.dumps({'type':'FeatureCollection','features':features},separators=(',',':')))
           PY
       - run: |
@@ -93,6 +115,12 @@ jobs:
             await page.locator('#holding-body button').first().click();
             await page.waitForFunction(()=>document.querySelector('#holding-body').textContent.includes('awaiting authority'));
             await page.locator('#holding .close-drawer').click();
+            await page.locator('#atlas-layer').selectOption('house');
+            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[aria-label^="house district group"]').length>50,{},{timeout:30000});
+            await page.locator('#atlas-map path[aria-label^="house district group"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+            await page.waitForFunction(()=>!document.querySelector('#government').hidden);
+            await page.locator('#government .close-drawer').click();
+            await page.locator('#atlas-layer').selectOption('county');
             const bounds=await page.locator('#atlas-map').boundingBox();
             if(!bounds||bounds.width<100||bounds.height<100)throw Error('Map viewport collapsed');
             await page.locator('#zoom-in').click();
