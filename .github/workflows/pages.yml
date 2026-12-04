@@ -119,6 +119,11 @@ jobs:
           assert set(h['assignments'])==set(h['population'])
           assert sum(h['population'].values())==3048710
           assert len(read('historical-county-map.geojson')['features'])==243
+          profiles=read('precinct-economy-inputs.json')['counties']
+          assert len(profiles)==243
+          assert sum(map(len,profiles.values()))==9157
+          assert {uid for rows in profiles.values() for uid,area,u in rows}==set(h['assignments'])
+          assert all(area>0 and 0<=u<=1 for rows in profiles.values() for uid,area,u in rows)
           for ch in ('house','senate'):
               fs=read(f'state-{ch}-1902.geojson')['features']
               assert sum(f['properties']['units'] for f in fs)==9157
