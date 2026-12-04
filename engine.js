@@ -120,6 +120,7 @@ function precinctEconomy(county,rows,day){
 
 
 const GOALS=Object.freeze({
+ chairrule:{title:'Reform committee chair appointments',need:8,days:90},
  committee:{title:'Secure a committee appointment',need:5,days:60},
  rail:{title:'Advance railroad regulation',need:8,days:90},
  schools:{title:'Build support for public education',need:6,days:90},
@@ -184,7 +185,7 @@ function tickDiplomacy(s){const d=diplomacy(s);if(d.staffJob&&--d.staffJob.remai
 }
 
 
-const BILL_TYPES={rail:'Railroad Rate Regulation Act',schools:'Public School Appropriations Act',roads:'County Road Improvement Act',taxes:'Revenue Reform Act'};
+const BILL_TYPES={rail:'Railroad Rate Regulation Act',schools:'Public School Appropriations Act',roads:'County Road Improvement Act',taxes:'Revenue Reform Act',chairrule:'Committee Chair Election Act'};
 function legislature(s){return s.legislature??(s.legislature={bills:[],sequence:0})}
 function chamberOf(c){return c?.terms?.find(t=>t.session===27)?.chamber||null}
 function chamberMembers(s,ch){return [player(s),...contacts(s)].filter(c=>chamberOf(c)===ch)}
@@ -208,7 +209,7 @@ function voteBill(s,id,vote){
 }
 function npcBill(s,id,type){
  const c=contacts(s).find(c=>c.id===id),ch=chamberOf(c);
- if(!ch||ch!==chamberOf(player(s))||s.event||currentEvent(s)||!Object.hasOwn(BILL_TYPES,type)||!ambitions(c).includes(type))return null;
+ if(!ch||(!player(s).executive&&ch!==chamberOf(player(s)))||s.event||currentEvent(s)||!Object.hasOwn(BILL_TYPES,type)||!ambitions(c).includes(type))return null;
  const l=legislature(s),existing=l.bills.find(b=>b.sponsor===id&&b.type===type&&b.status==='pending');
  if(existing)return existing;
  const b={id:'bill-'+(++l.sequence),type,title:BILL_TYPES[type],chamber:ch,sponsor:id,introduced:s.day,voteDay:s.day+30,status:'pending',votes:{}};
@@ -248,7 +249,7 @@ function resolveBill(s,b){
  const result=b.title+' '+b.status+' in the '+b.chamber+' ('+b.tally.yes+' yes, '+b.tally.no+' no, '+b.tally.abstain+' abstain).';log(s,result);if(b.sponsor===player(s).id||preferences(s).otherResults)notify(s,'Legislative result',result);
 }
 
-const COMMITTEES={rail:'Railroads',schools:'Education',roads:'Roads and Bridges',taxes:'Revenue'};
+const COMMITTEES={rail:'Railroads',schools:'Education',roads:'Roads and Bridges',taxes:'Revenue',chairrule:'Rules and Procedure'};
 function institutions(s){
  const l=legislature(s);if(l.institutions)return l.institutions;
  const result={};
@@ -263,7 +264,7 @@ function institutions(s){
  l.institutions=result;return result;
 }
 function stageBill(s,b){
- b.origin=b.chamber;b.stage='committee';b.voteDay=s.day+14;b.history=[];b.rollcalls=[];
+ b.origin=b.chamber;b.stage='committee';if(b.type==='chairrule')b.ruleTarget=appointmentRule(s)==='speaker'?'elected':'speaker';b.voteDay=s.day+14;b.history=[];b.rollcalls=[];
  if(b.sponsor===player(s).id)notify(s,'Bill referred',b.title+' was referred to '+COMMITTEES[b.type]+' in the '+b.chamber+'.');
  return b;
 }
@@ -274,11 +275,12 @@ function voters(s,b){
 function authorNotice(s,b,title,body){log(s,body);if(b.sponsor===player(s).id)notify(s,title,body)}
 function finalBill(s,b,status,reason){
  b.status=status;b.stage='finished';for(const deal of diplomacy(s).deals.filter(x=>x.status==='pending'&&x.obligation?.kind==='bill-vote'&&x.obligation.subject===b.id)){deal.status='void';log(s,'Vote obligation expired without an eligible floor vote.')}const g=activeGoals(s).find(g=>g.subject?.kind==='bill'&&g.subject.id===b.id);
- if(g){g.status=status==='enacted'?'completed':'failed';if(status==='enacted')s.publicStanding+=10}
+ if(g){g.status=status==='enacted'?'completed':'failed';if(status==='enacted')s.publicStanding+=10}if(status==='enacted'&&b.type==='chairrule'){legislature(s).appointmentRule=b.ruleTarget;log(s,'Committee chair selection changed to '+b.ruleTarget+'.')}
  log(s,reason);if(b.sponsor===player(s).id||preferences(s).otherResults)notify(s,'Final legislative result',reason);
 }
 function advanceStage(s,b){
  if(b.stage==='governor'){
+  if(player(s).executive){if(!b.awaitingVote){b.awaitingVote=true;events(s).push({kind:'governor',bill:b.id,title:'Executive decision: '+b.title,body:'Sign or veto the bill passed by both chambers.'})}return}
   const score=hash(b.id+':governor:'+b.type)%21-10+(b.type==='schools'||b.type==='roads'?8:2);
   finalBill(s,b,score>=0?'enacted':'vetoed',b.title+(score>=0?' was signed by the governor.':' was vetoed by the governor.'));return;
  }
@@ -358,6 +360,7 @@ function answerEvent(s,choice){
   const b=pendingBills(s).find(b=>b.id===e.bill);if(!b)return false;
   b.votes[player(s).id]=choice;b.awaitingVote=false;events(s).shift();if(b.stage)advanceStage(s,b);else resolveBill(s,b);return true;
  }
+ if(e.kind==='governor'){if(!['sign','veto'].includes(choice))return false;const b=pendingBills(s).find(b=>b.id===e.bill);if(!b||!player(s).executive)return false;events(s).shift();b.awaitingVote=false;finalBill(s,b,choice==='sign'?'enacted':'vetoed',b.title+(choice==='sign'?' signed by the governor.':' vetoed by the governor.'));return true}
  if(e.kind==='speaker'){if(!speakerVote(s,choice))return false;events(s).shift();resolveSpeaker(s);return true}
  if(e.kind==='notice'){events(s).shift();return true}
  return false;
