@@ -76,3 +76,17 @@ test('concrete bill votes resolve promises and restrict voting to the sitting ch
  assert.equal(deal.status,'fulfilled');assert.equal(other.votes['tx-lrl:1'],'yes');assert.equal(own.votes[npc.id],'yes');assert.ok(['passed','failed'].includes(own.status));assert.equal(Object.keys(own.votes).length,4);
  assert.deepEqual(E.deserialize(E.serialize(s)),s);
 });
+
+test('bill forecasts incorporate constituency, party and sponsor opinion and match actual votes',()=>{
+ const terms=Array.from({length:4},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:i===3?'Republican':'Democrat',session:27,chamber:'house',district:String(i+1),counties:[i%2?'Urban':'Rural']}));
+ E.configureRoster(terms);
+ E.configureConstituencies({urban:{id:'urban',population:80000,settlements:[{population:70000}]},rural:{id:'rural',population:10000,settlements:[]}});
+ const s=E.startCareer('tx-lrl:1'),b=E.introduceBill(s,'rail'),npc=E.character('tx-lrl:2');
+ const before=E.billIntention(s,b,npc);
+ assert.ok(before.factors.some(x=>x[0]==='Constituency interests'));
+ s.opinion[npc.id]=100;
+ const after=E.billIntention(s,b,npc);assert.equal(after.score-before.score,60);assert.equal(after.vote,'yes');
+ E.voteBill(s,b.id,'yes');const expected=E.forecastBill(s,b);
+ s.answered=true;s.day=b.voteDay-1;E.advance(s);
+ assert.deepEqual(b.tally,expected.tally);assert.equal(Object.keys(b.votes).length,4);
+});
