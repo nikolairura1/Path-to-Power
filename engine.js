@@ -40,7 +40,7 @@ function baseline(data){
  return {population,wealth:round(wealth),agriculture:round(agriculture),industry:round(industry),infrastructure:round(infrastructure),education:round(education),development:round(development)};
 }
 function economy(data,day){
- const b=baseline(data),months=Math.max(0,Math.floor(day/30));
+ const b=baseline(data.economicCounty||data),share=data.economicCounty?Math.max(0,Number(data.population)||0)/Math.max(1,data.economicCounty.population):1,months=Math.max(0,Math.floor(day/30));
  // Recalculate from the immutable baseline: viewing a holding has no effect.
  // A thirty-day simulation month avoids calendar-dependent drift.
  for(let i=0;i<months&&i<2400;i++){
@@ -51,7 +51,7 @@ function economy(data,day){
    b.education=clamp(b.education+b.wealth*.0015*(1-b.education/100));
    b.development=clamp((b.industry+b.infrastructure+b.education+b.wealth)/4);
  }
- b.population=Math.round(b.population);
+ b.population=Math.round(b.population*share);
  for(const k of ['wealth','agriculture','industry','infrastructure','education','development'])b[k]=round(b[k]);
  return {...b,monthlyRevenue:Math.round(b.population*(.015+b.wealth*.0015)),interests:{farmers:Math.round(b.agriculture),business:Math.round(b.industry),workers:Math.round(b.industry*.7),professionals:Math.round(b.education*.65)}};
 }
