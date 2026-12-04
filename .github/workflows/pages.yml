@@ -127,6 +127,25 @@ jobs:
           assert 'id="atlas-search"' not in html
           print('Historical data and interface checks passed.')
           PY
+      - name: Fast map tab interaction test
+        run: |
+          node <<'JS'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const modes=['state','congress','house','senate','county','precinct'];
+          const tabs=modes.map(layer=>({dataset:{layer},setAttribute(k,v){this[k]=v},focus(){}}));
+          const el={value:'congress',dataset:{},addEventListener(){},append(){},setAttribute(){}};
+          const nodes={'atlas-layer':{...el},'atlas-map':{...el},'atlas-status':{...el}};
+          const ctx={document:{getElementById:id=>nodes[id]||null,createElement:()=>({...el}),head:el,querySelectorAll:()=>tabs},window:{addEventListener(){}},localStorage:{getItem:()=>null},fetch:()=>new Promise(()=>{}),console,requestAnimationFrame(){},setTimeout};
+          vm.runInNewContext(fs.readFileSync('_site/atlas.js','utf8'),ctx);
+          for(const tab of tabs){
+            assert.equal(typeof tab.onclick,'function');
+            tab.onclick();
+            assert.equal(nodes['atlas-layer'].value,tab.dataset.layer);
+            assert.equal(tab['aria-selected'],'true');
+            assert.equal(tabs.filter(t=>t['aria-selected']==='true').length,1);
+          }
+          console.log('All six map tabs respond even before atlas data loads.');
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
