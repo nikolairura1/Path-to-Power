@@ -9,10 +9,10 @@ function format(n){return n==null?'Unknown':n.toLocaleString()}
 function render(){
  if(!context)return;
  const {id,title,population,county,unitCount,representatives,settlements=[]}=context;
- const root=$('holding-body'),s=state(),econ=E.economy(context,s.day),record=s.holdings[id]||{projects:[]};
+ const root=$('holding-body'),s=state(),regional=context.precinctRows?E.precinctEconomy(context.economicCounty,context.precinctRows,s.day):null,econ=regional?(unitCount!=null?regional.county:regional.units[id]):E.economy(context,s.day),record=s.holdings[id]||{projects:[]};
  root.replaceChildren();text(root,title,'h3');line(root,'County',county||'Unknown');line(root,'Population',format(econ.population));
  if(unitCount!=null)line(root,'Precincts',format(unitCount));
- text(root,'1900 starting population: '+format(population)+'; growth is simulated.','small');
+ text(root,unitCount!=null?'County baseline: '+format(population)+' residents; growth is simulated.':'Population apportioned from the county total; growth is simulated.','small');if(econ.area!=null){line(root,'Area',econ.area.toLocaleString(undefined,{maximumFractionDigits:2})+' km²');line(root,'Population density',Math.round(econ.population/econ.area).toLocaleString()+' / km²');line(root,'Urbanization',Math.round(econ.urbanization*100)+' / 100')}
  if(settlements.length){text(root,'Historical settlements','h3');for(const city of settlements)line(root,city.name,format(city.population)+' (1900)')}
  text(root,'Economy','h3');text(root,'Simulated development ratings (0–100)','small');
  for(const key of ['wealth','agriculture','industry','infrastructure','education','development']){
@@ -21,7 +21,7 @@ function render(){
    track.style.cssText='height:5px;background:#202824;margin:3px 0 7px';
    fill.style.cssText='height:100%;background:#b5a67b;width:'+econ[key]+'%';track.append(fill);root.append(track);
  }
- if(unitCount!=null)line(root,'Potential monthly tax revenue','$'+econ.monthlyRevenue.toLocaleString());
+ if(econ.wealthUnits!=null)line(root,'Economic wealth units',econ.wealthUnits.toLocaleString());line(root,'Potential monthly tax revenue','$'+econ.monthlyRevenue.toLocaleString());
  text(root,'Political interests','h3');for(const [key,value] of Object.entries(econ.interests))line(root,key[0].toUpperCase()+key.slice(1),value+' / 100');
  text(root,'Relative influence, not population shares.','small');
  text(root,'Development proposals','h3');
