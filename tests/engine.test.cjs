@@ -21,3 +21,8 @@ test('precinct economies preserve county totals and bounded weighted ratings at 
    assert.ok(result.units.farm.agriculture>result.units.urban.agriculture);
  }
 });
+
+test('historical careers use historical contacts and preserve relationships in saves',()=>{
+ const terms=[{character_id:'tx-lrl:1',name:'Example A',party:'Democrat',session:27,chamber:'house',district:'1',counties:['A']},{character_id:'tx-lrl:2',name:'Example B',party:'Democrat',session:28,chamber:'house',district:'2',counties:['B']}];
+ E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.equal(E.contacts(s).length,1);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.contacts(s)[0]).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
+});
