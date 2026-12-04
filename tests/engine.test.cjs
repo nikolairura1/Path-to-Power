@@ -102,7 +102,7 @@ test('committee and floor decisions pause for unrecorded votes and progress thro
  for(const c of E.contacts(s).filter(c=>E.chamberOf(c)==='senate'))assert.equal(E.negotiate(s,c.id,g.id,{kind:'none'}).accepted,true);
  s.day=b.voteDay-1;E.advance(s);assert.equal(b.stage,'floor');E.answerEvent(s,'ok');
  s.day=b.voteDay-1;E.advance(s);assert.equal(b.stage,'governor');E.answerEvent(s,'ok');
- s.day=b.voteDay-1;E.advance(s);assert.ok(['enacted','vetoed'].includes(b.status));assert.equal(b.rollcalls.length,4);assert.equal(E.currentEvent(s).kind,'notice');
+ s.day=b.voteDay-1;E.advance(s);if(b.stage==='override'){E.answerEvent(s,'ok');s.day=b.voteDay-1;E.advance(s);if(E.currentEvent(s)?.kind==='vote')E.answerEvent(s,'yes');while(E.currentEvent(s))E.answerEvent(s,'ok');if(b.stage==='override'){s.day=b.voteDay-1;E.advance(s)}}assert.ok(['enacted','vetoed'].includes(b.status));assert.ok(b.rollcalls.length>=4);assert.equal(E.currentEvent(s).kind,'notice');
 });
 test('speaker vote event elects a leader and party-line voting is deterministic',()=>{
  const terms=Array.from({length:4},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:'Democrat',session:27,chamber:'house',district:String(i+1),counties:['A']}));
@@ -127,3 +127,6 @@ test('governor is playable and can enact committee selection reform',()=>{
  const b={id:'bill-test',type:'chairrule',title:'Chair Election Act',chamber:'house',origin:'senate',sponsor:'npc',status:'pending',stage:'governor',voteDay:1,ruleTarget:'elected',votes:{}};
  E.legislature(s).bills.push(b);E.advance(s);assert.equal(E.currentEvent(s).kind,'governor');assert.equal(E.answerEvent(s,'sign'),true);assert.equal(b.status,'enacted');assert.equal(E.appointmentRule(s),'elected');
 });
+
+test('hourly clock advances daily systems only at midnight',()=>{const s=E.initial();for(let i=0;i<23;i++)E.advanceHour(s);assert.equal(s.day,0);assert.equal(s.hour,23);E.advanceHour(s);assert.equal(s.day,1);assert.equal(s.hour,0)});
+test('policy promises respond to actions and expire after one year',()=>{const s=E.initial();E.createGoal(s,'committee');s.opinion.a=1000;const g=E.activeGoals(s)[0],type=E.ambitions(E.character('a'))[0];E.negotiate(s,'a',g.id,{kind:'reciprocal',target:type});const deal=E.diplomacy(s).deals[0];E.policyAction(s,type,deal.obligation.position);assert.equal(deal.honored,true);E.policyAction(s,type,deal.obligation.position==='yes'?'no':'yes');assert.equal(deal.status,'broken');});
