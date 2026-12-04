@@ -66,27 +66,33 @@ jobs:
               assert not geom.is_empty and geom.geom_type in ('Polygon','MultiPolygon'), county['county']
               features.append({'type':'Feature','properties':{'county':county['county']},'geometry':mapping(geom)})
           assert len(features)==254
-          # Group counties by all their overlapping legislative memberships.
+          # Dissolve each district from its member precincts, not from county outlines.
           from collections import defaultdict
           terms=json.loads((d/'state-legislature-terms.json').read_text())
           census=json.loads((d/'census-1900.json').read_text())
           parents={"47":["Hidalgo","Starr","Zapata"],"109":["El Paso"],"229":["El Paso"],"247":["Duval","Hidalgo","Starr","Zapata"],"249":["Nueces"],"261":["Cameron","Hidalgo"],"273":["Nueces"],"383":["Tom Green"],"385":["Edwards","Bandera","Kerr"],"443":["Pecos"],"489":["Cameron","Hidalgo"]}
           for ch in ('house','senate'):
+              districts=defaultdict(set)
+              for t in terms:
+                  if t['session']==27 and t['chamber']==ch:
+                      districts[str(t['district'])].update(n.lower() for n in t['counties'])
               groups=defaultdict(list)
               for f in features:
                   k=str(f['properties']['county'])
-                  names=parents.get(k,[census['county_names'].get(k,'').removeprefix('TX ').removesuffix(' County').strip()])
-                  ds=tuple(sorted({str(t['district']) for t in terms if t['session']==27 and t['chamber']==ch and (set(n.lower() for n in names)&set(n.lower() for n in t['counties']) or (ch=='senate' and k=='5' and t['district']=='13'))},key=int))
-                  groups[ds].append(f)
+                  names=set(n.lower() for n in parents.get(k,[census['county_names'].get(k,'').removeprefix('TX ').removesuffix(' County').strip()]))
+                  ds=sorted((key for key,ns in districts.items() if names&ns),key=lambda key:(len(districts[key]),int(key)))
+                  # For overlapping House seats display the smallest district as
+                  # the base layer; retain every membership for inspection.
+                  groups[ds[0] if ds else 'unknown'].append((f,ds))
               result=[]
-              for ds,fs in groups.items():
-                  geom=union_all([make_valid(shape(f['geometry'])) for f in fs],grid_size=.00001)
+              for district,items in groups.items():
+                  geom=union_all([make_valid(shape(f['geometry'])) for f,ds in items],grid_size=.00001)
                   if geom.geom_type=='GeometryCollection':
                       geom=union_all([g for g in geom.geoms if g.geom_type in ('Polygon','MultiPolygon')])
                   assert not geom.is_empty
-                  result.append({'type':'Feature','properties':{'districts':','.join(ds),'counties':[str(f['properties']['county']) for f in fs]},'geometry':mapping(geom)})
+                  result.append({'type':'Feature','properties':{'district':district,'districts':district,'counties':[str(f['properties']['county']) for f,ds in items],'memberships':{str(f['properties']['county']):ds for f,ds in items}},'geometry':mapping(geom)})
               assert sum(len(f['properties']['counties']) for f in result)==254
-              print(ch, 'district membership groups:',len(result),'unassigned counties:',len(groups.get((),[])))
+              print(ch, 'dissolved districts:',len(result),'unassigned counties:',len(groups.get('unknown',[])))
               (d/f'state-{ch}-1902.geojson').write_text(json.dumps({'type':'FeatureCollection','features':result},separators=(',',':')))
           (d/'counties.geojson').write_text(json.dumps({'type':'FeatureCollection','features':features},separators=(',',':')))
           PY
