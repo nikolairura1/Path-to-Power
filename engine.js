@@ -20,11 +20,11 @@ function configureRoster(terms,portraits={}){
  roster=[...characters,{id:'tx-lrl:governor-sayers',name:'Joseph Draper Sayers',party:'Democrat',office:'Governor of Texas',executive:true,portrait:'https://www.lrl.texas.gov/scanned/members/photos/large/S/Sayers%2C-Joseph.jpg',home:'Bastrop',terms:[],education:null,profession:null,years:null},...[...byId.values()].map(p=>({...p,office:target===28?'28th Legislature member':'27th Legislature member'}))];
  return roster.slice();
 }
-function character(id){const found=roster.find(c=>c.id===id);if(found)return found;if(typeof id==='string'&&(id.startsWith('tx-lrl:challenger:')||id.startsWith('tx-lrl:opposition:'))){const opposition=id.startsWith('tx-lrl:opposition:');const original=roster.find(c=>c.id===id.slice((opposition?'tx-lrl:opposition:':'tx-lrl:challenger:').length));if(original){const first=['William','Charles','James','Robert','Edward','Thomas','Henry','Samuel'],last=['Hayes','Morgan','Bennett','Reed','Foster','Brooks','Parker','Mitchell'];return {...original,id,name:first[hash(id)%first.length]+' '+last[hash(id+'surname')%last.length]+' (simulated)',portrait:null,profile_url:null,party:opposition?(original.party==='Democrat'?'Republican':'Democrat'):original.party,office:'Simulated challenger'}}}return undefined}
+function character(id){const found=roster.find(c=>c.id===id);if(found)return found;if(typeof id==='string'&&(id.startsWith('tx-lrl:challenger:')||id.startsWith('tx-lrl:opposition:')||id.startsWith('tx-lrl:opposition-challenger:'))){const opposition=id.startsWith('tx-lrl:opposition');const prefix=id.startsWith('tx-lrl:opposition-challenger:')?'tx-lrl:opposition-challenger:':opposition?'tx-lrl:opposition:':'tx-lrl:challenger:';const original=roster.find(c=>c.id===id.slice(prefix.length));if(original){const first=['William','Charles','James','Robert','Edward','Thomas','Henry','Samuel'],last=['Hayes','Morgan','Bennett','Reed','Foster','Brooks','Parker','Mitchell'];return {...original,id,name:first[hash(id)%first.length]+' '+last[hash(id+'surname')%last.length]+' (simulated)',portrait:null,profile_url:null,party:opposition?(original.party==='Democrat'?'Republican':'Democrat'):original.party,office:'Simulated challenger'}}}return undefined}
 const observerCharacter={id:'observer',name:'Observer',party:'None',office:'Non-playing observer',terms:[]};
 function player(s){if(s.observer)return observerCharacter;const p=character(s.playerId)||characters[0];return s.electionState?.officeLost&&s.playerId?{...p,terms:[],office:'Former legislator',executive:false}:p}
 function startObserver(){const s=initial();s.observer=true;s.answered=true;s.log=['Observer mode: autonomous political simulation.'];return s}
-function contacts(s){const extra=Object.values(s.electionState?.officeholders||{}).filter(id=>id.includes(':challenger:')||id.includes(':opposition:')).map(character).filter(Boolean);return [...roster,...extra].filter(c=>c.id!==player(s).id&&((s.playerId||s.observer)?c.id.startsWith('tx-lrl:'):['a','b','c'].includes(c.id)))}
+function contacts(s){const extra=Object.values(s.electionState?.officeholders||{}).filter(id=>id.includes(':challenger:')||id.includes(':opposition:')||id.includes(':opposition-challenger:')).map(character).filter(Boolean);return [...roster,...extra].filter(c=>c.id!==player(s).id&&((s.playerId||s.observer)?c.id.startsWith('tx-lrl:'):['a','b','c'].includes(c.id)))}
 function startCareer(id){
  const c=character(id);if(!c||!id.startsWith('tx-lrl:'))return null;
  const s=initial();s.playerId=id;s.money=480;s.opinion={};s.log=[c.name+' begins a political career. Starting campaign funds and relationships are simulated.'];return s;
@@ -452,8 +452,8 @@ function resolvePrimaries(s,year){const es=electionState(s);es.primaries??=[];if
 
 function electionForecast(s,baseId,mode='general'){
  const base=character(baseId);if(!base||!chamberOf(base))return null;
- const es=electionState(s),inc=character(mode==='general'&&es.nominations?.[baseId]||es.officeholders[baseId]||baseId),other=mode==='general'&&es.nominations?.[baseId]?character('tx-lrl:opposition:'+baseId):character(inc.id===baseId?'tx-lrl:challenger:'+baseId:baseId);if(!other)return null;
- const a=candidatePlatform(s,inc),b=candidatePlatform(s,other),keys=[...new Set((base.terms[0].counties||[]).map(n=>n.toLowerCase().replace(/[^a-z0-9]/g,'')))],precincts=[],counties=[],groups={};
+ const es=electionState(s),inc=character(mode==='general'&&es.nominations?.[baseId]||es.officeholders[baseId]||baseId),other=mode==='general'&&es.nominations?.[baseId]?character(inc.party===base.party?'tx-lrl:opposition:'+baseId:baseId):character(inc.id===baseId?'tx-lrl:challenger:'+baseId:inc.party!==base.party?'tx-lrl:opposition-challenger:'+baseId:baseId);if(!other)return null;
+ const a=candidatePlatform(s,inc),b=candidatePlatform(s,other),keys=[...new Set((base.terms[0].counties||[]).map(n=>n.toLowerCase().replace(/[^a-z0-9]/g,'')))],precincts=[],counties=[],groups={},discipline=primaryDiscipline(s,inc.id)-primaryDiscipline(s,other.id);
  const rows=keys.filter(k=>constituencyData[k]);if(!rows.length)rows.push('fallback');
  for(const k of rows){const raw=countyInputs[k]||{id:'historical-county:'+k,population:10000,settlements:[]},bonus=developmentBonus(s,k),data=constituencyData[k]||baseline(raw),county=economyFromBaseline(data,s.day,bonus),inputs=precinctInputs[k],units=inputs?.length?precinctEconomy(raw,inputs,s.day,bonus).units:{['estimated:'+k]:county},ct={key:k,votes:[0,0],population:0};
  const previous=economyFromBaseline(data,Math.max(0,s.day-360),{...bonus,wealth:0}),prospects=Math.max(-18,Math.min(18,(county.wealth-previous.wealth)*1.4+(county.population/Math.max(1,previous.population)-1)*100-(fiscal(s).cash<0?4:0)));
@@ -461,10 +461,10 @@ function electionForecast(s,baseId,mode='general'){
  const prefs=precinctPreferences(local,g.name),affinity=p=>Object.keys(CAMPAIGN_POLICIES).reduce((n,k)=>n+(p[k]==='neutral'?0:(prefs[k]-50)*(p[k]==='yes'?1:-1)),0)/Object.keys(CAMPAIGN_POLICIES).length;
  const party=(inc.party===other.party?0:(Number(g.party===inc.party)-Number(g.party===other.party))*(g.loyalty==='Loyalist'?22:8));
  const conduct=id=>Math.max(-20,Math.min(20,es.conduct?.[id]||0));
- const primary=mode==='primary',record=recordAlignment(s,inc.id,prefs,primary)-recordAlignment(s,other.id,prefs,primary),discipline=primaryDiscipline(s,inc.id)-primaryDiscipline(s,other.id);
+ const primary=mode==='primary',record=recordAlignment(s,inc.id,prefs,primary)-recordAlignment(s,other.id,prefs,primary);
  const factors=[['County economic prospects',prospects*(primary?.8:2)],['Party loyalty',primary?0:party*1.5],['Recorded legislative votes',record*(primary?.65:.22)],['Party plank and caucus discipline',primary?discipline*(g.loyalty==='Loyalist'?1:.4):discipline*(g.loyalty==='Loyalist'&&g.party===inc.party?.15:-.15)],['Incumbency',4],['Campaign outreach',((es.outreach[inc.id]?.score||0)-(es.outreach[other.id]?.score||0))*.25],['Local political variation',hash(id+':'+g.name)%11-5],['Development test statements',es.testStatements?(affinity(a)-affinity(b))*.4:0]];
  const score=factors.reduce((n,x)=>n+x[1],0),share=Math.max(.08,Math.min(.92,.5+score/100)),voters=g.age==='Under voting age'?0:primary&&g.party!==inc.party?0:Math.round(g.population*(primary?.28:g.loyalty==='Loyalist'?.52:.38)),yes=Math.round(voters*share),votes=[yes,voters-yes];
- pr.groups.push({name:g.name+' · '+g.party+' · '+g.loyalty+' · '+g.age,population:g.population,preferences:prefs,votes,factors});pr.votes[0]+=yes;pr.votes[1]+=voters-yes;
+ pr.groups.push({name:g.name+' · '+g.party+' · '+g.loyalty+' · '+g.age,class:g.name,party:g.party,loyalty:g.loyalty,age:g.age,population:g.population,preferences:prefs,votes,factors});pr.votes[0]+=yes;pr.votes[1]+=voters-yes;
  const agg=groups[g.name]??(groups[g.name]={name:g.name,population:0,votes:[0,0],factors:factors.map(([label])=>[label,0]),weight:0});agg.population+=g.population;agg.votes[0]+=yes;agg.votes[1]+=voters-yes;agg.weight+=voters;factors.forEach((x,i)=>agg.factors[i][1]+=x[1]*voters);
  }ct.population+=pr.population;ct.votes[0]+=pr.votes[0];ct.votes[1]+=pr.votes[1];precincts.push(pr)}counties.push(ct)}
  const av=counties.reduce((n,x)=>n+x.votes[0],0),bv=counties.reduce((n,x)=>n+x.votes[1],0);
@@ -508,7 +508,7 @@ function fiscalTick(s){
  if(s.day%30!==0)return;
  demographicTick(s);f.counties??={};const law=statute(s),rows=[];f.taxHistory??=[];while(f.taxHistory.length<Math.floor(s.day/30))f.taxHistory.push(law.flatTax);
  for(const [key,data] of Object.entries(constituencyData)){
-  const local=economyFromBaseline(data,s.day,developmentBonus(s,key));
+  const local={...economyFromBaseline(data,s.day,developmentBonus(s,key)),population:demographicCounty(s,key).population};
   rows.push({key,local,...countyFinance(s,key,local)});
  }
  const revenue=rows.reduce((n,r)=>n+r.tax,0);f.baseOperating??=Math.round(rows.reduce((n,r)=>n+r.monthlyIncome,0)*.035);const operating=f.baseOperating,requested=rows.reduce((n,r)=>n+r.scheduledSubsidy,0),paid=requested,interest=Math.round(Math.max(0,-f.cash)*.005);
