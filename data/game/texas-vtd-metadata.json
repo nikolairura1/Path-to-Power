@@ -1,0 +1,18 @@
+{
+  "vintage": "2020 general",
+  "units": 9157,
+  "fields": [
+    "OBJECTID",
+    "CNTY",
+    "COLOR",
+    "VTD",
+    "CNTYKEY",
+    "VTDKEY",
+    "CNTYVTD",
+    "Shape_area",
+    "Shape_len",
+    "geometry",
+    "unit_id"
+  ],
+  "source": "https://data.capitol.texas.gov/dataset/4d8298d0-d176-4c19-b174-42837027b73e/resource/06157b97-40b8-43af-99d5-bd9b5850b15e/download/vtds20g_2020.zip"
+}

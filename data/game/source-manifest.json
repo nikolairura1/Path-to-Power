@@ -1,0 +1,17 @@
+[
+  {
+    "url": "https://data.capitol.texas.gov/dataset/4d8298d0-d176-4c19-b174-42837027b73e/resource/06157b97-40b8-43af-99d5-bd9b5850b15e/download/vtds20g_2020.zip",
+    "file": "vtds20g_2020.zip",
+    "sha256": "c12cc82c269339a75ee29aa1f1683b8bf8e4140d558d46117bdd4c14547edf78"
+  },
+  {
+    "url": "https://www.lrl.texas.gov/legeleaders/members/partyListSession.cfm?leg=27",
+    "file": "lrl-27.html",
+    "sha256": "5ff85f33a52d3402e0deadd741156d83c24fa9f36621a6e93b6646efbad0f9ce"
+  },
+  {
+    "url": "https://www.lrl.texas.gov/legeleaders/members/partyListSession.cfm?leg=28",
+    "file": "lrl-28.html",
+    "sha256": "af373c5a2a95834ae005abf7535c27e3b289d9449b42561d86bf60a836798c90"
+  }
+]

@@ -1,0 +1,986 @@
+[
+  {
+    "character_id": "tx-lrl:3245",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2567",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3163",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3311",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3078",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2298",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3093",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3167",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3170",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3247",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3248",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2632",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:1495",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3249",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3174",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3175",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2891",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3177",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3179",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2826",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3181",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3106",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3250",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3182",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3251",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2979",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2678",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3183",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3252",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3184",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3253",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3187",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3186",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3254",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2836",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3255",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3256",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3191",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3192",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3193",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3257",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3083",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3258",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3195",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3003",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3198",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3199",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3259",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3260",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3261",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2921",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3202",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2639",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3263",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:1221",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3265",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3266",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3267",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3268",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3123",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3203",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3269",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2117",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3204",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3207",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3208",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2910",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3270",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3271",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3209",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3272",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3210",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2719",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2795",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2604",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3274",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3243",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3212",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3275",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3213",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3134",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3027",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2902",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3277",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3278",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3279",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3280",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3281",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3282",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3214",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3283",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3284",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3215",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3216",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3285",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3042",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3286",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2966",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3293",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3294",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3295",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3296",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3069",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3297",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3298",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3218",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3219",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3087",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3047",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3299",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3300",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2925",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3301",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3302",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3303",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3222",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2646",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2622",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3224",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3305",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3011",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2077",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3227",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3230",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3007",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3306",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3307",
+    "session": 28,
+    "chamber": "house",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3308",
+    "session": 28,
+    "chamber": "house",
+    "party": "Republican"
+  },
+  {
+    "character_id": "tx-lrl:3304",
+    "session": 28,
+    "chamber": "house",
+    "party": null
+  },
+  {
+    "character_id": "tx-lrl:3276",
+    "session": 28,
+    "chamber": "house",
+    "party": null
+  },
+  {
+    "character_id": "tx-lrl:3153",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2918",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3231",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3154",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3232",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3155",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3233",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3234",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3156",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3080",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2993",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3157",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3085",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2919",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3235",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2995",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3158",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3236",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3160",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2860",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3237",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3238",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3239",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2797",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3240",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3241",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3242",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3161",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2802",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:2982",
+    "session": 28,
+    "chamber": "senate",
+    "party": "Democrat"
+  },
+  {
+    "character_id": "tx-lrl:3244",
+    "session": 28,
+    "chamber": null,
+    "party": null
+  },
+  {
+    "character_id": "tx-lrl:3273",
+    "session": 28,
+    "chamber": null,
+    "party": null
+  },
+  {
+    "character_id": "tx-lrl:3262",
+    "session": 28,
+    "chamber": null,
+    "party": null
+  },
+  {
+    "character_id": "tx-lrl:3084",
+    "session": 28,
+    "chamber": null,
+    "party": null
+  }
+]
