@@ -10,6 +10,8 @@ on:
       - index.html
       - atlas.js
       - holdings.js
+      - engine.js
+      - tests/engine.test.cjs
       - scripts/build_historical_layers.py
       - data/game/**
       - .github/workflows/pages.yml
@@ -33,6 +35,8 @@ jobs:
       - run: |
           node --check atlas.js
           node --check holdings.js
+          node --check engine.js
+          node --test tests/engine.test.cjs
           python - <<'PY'
           import json, pathlib, re, subprocess
           root=pathlib.Path('.')
@@ -102,7 +106,7 @@ jobs:
         run: python scripts/build_historical_layers.py
       - run: |
           mkdir -p _site/data
-          cp index.html atlas.js holdings.js _site/
+          cp index.html atlas.js holdings.js engine.js _site/
           cp -r data/game _site/data/
       - name: Validate published data and interface
         run: |
