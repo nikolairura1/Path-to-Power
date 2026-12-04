@@ -2,7 +2,7 @@ name: Validate and deploy game
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: [Populate 1902 Congress, Populate Texas 1900]
+    workflows: [Populate 1902 Congress, Populate Texas 1900, Resolve Texas portraits]
     types: [completed]
   push:
     branches: [main]
@@ -125,6 +125,20 @@ jobs:
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[aria-label^="house district group"]').length>50,{},{timeout:30000});
             await page.locator('#atlas-map path[aria-label^="house district group"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
             await page.waitForFunction(()=>!document.querySelector('#government').hidden);
+            for (const chamber of ['house','senate']) {
+              await page.locator('#atlas-layer').selectOption(chamber);
+              await page.waitForFunction(ch=>document.querySelectorAll('#atlas-map path[aria-label^="'+ch+' district group"]').length>20,chamber);
+              const shapes=page.locator('#atlas-map path[aria-label^="'+chamber+' district group"]');
+              let loaded=false;
+              for(let i=0;i<Math.min(await shapes.count(),8);i++){
+                await shapes.nth(i).evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+                const imgs=page.locator('#jurisdiction img');
+                if(await imgs.count()){
+                  try{await page.waitForFunction(()=>[...document.querySelectorAll('#jurisdiction img')].some(i=>i.complete&&i.naturalWidth>0),{},{timeout:12000});loaded=true;break;}catch{}
+                }
+              }
+              if(!loaded)throw Error('No archival portrait loaded for '+chamber);
+            }
             await page.locator('#government .close-drawer').click();
             await page.locator('#atlas-layer').selectOption('county');
             const bounds=await page.locator('#atlas-map').boundingBox();
