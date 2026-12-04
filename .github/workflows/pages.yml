@@ -1,6 +1,9 @@
 name: Validate and deploy game
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Populate 1902 Congress]
+    types: [completed]
   push:
     branches: [main]
     paths:
@@ -17,6 +20,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +82,8 @@ jobs:
             const page=await browser.newPage({viewport:{width:1440,height:900}});
             page.on('pageerror',e=>console.error(e));
             await page.goto('http://localhost:8765/');
+            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length>0,{},{timeout:30000});
+            await page.locator('#atlas-layer').selectOption('county');
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length===254,{},{timeout:30000});
             const bounds=await page.locator('#atlas-map').boundingBox();
             if(!bounds||bounds.width<100||bounds.height<100)throw Error('Map viewport collapsed');
