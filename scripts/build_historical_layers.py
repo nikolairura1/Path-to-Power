@@ -25,7 +25,7 @@ write('historical-county-map.geojson',{'type':'FeatureCollection','features':[{'
 for ch in ('house','senate'):
     districts=defaultdict(set)
     for t in terms:
-        if t['session']==27 and t['chamber']==ch:districts[t['district']].update(norm(n) for n in t['counties'])
+        if t['session']==28 and t['chamber']==ch:districts[t['district']].update(norm(n) for n in t['counties'])
     groups=defaultdict(list)
     for k in buckets:
         ds=sorted((d for d,ns in districts.items() if k in ns),key=lambda d:(len(districts[d]),int(d)))
