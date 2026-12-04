@@ -49,3 +49,5 @@ for k,rows in areas.items():
     profiles[k]=[[uid,a,round(1/(1+math.exp((math.log(max(.01,a))-median)/1.4)),4)] for uid,a in rows]
 assert sum(map(len,profiles.values()))==9157
 write('precinct-economy-inputs.json',{'method':'Approximate polygon area in square kilometers and relative compactness within historical county; simulation proxy using modern precinct boundaries','counties':profiles})
+
+write('state-1902.geojson',{'type':'Feature','properties':{'name':'Texas'},'geometry':mapping(merge(list(geoms.values())))})
