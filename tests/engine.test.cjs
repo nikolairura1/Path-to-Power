@@ -156,3 +156,14 @@ test('campaign groups reconcile votes and election results persist through insta
  while(E.currentEvent(s))E.answerEvent(s,'ok');const save=E.deserialize(E.serialize(s)),winner=E.electionState(save).pending[s.playerId];
  save.day=Math.round((Date.parse('1905-01-09')-Date.parse('1902-11-05'))/86400000);E.advance(save);assert.equal(E.electionState(save).officeholders[s.playerId],winner);assert.ok(E.chamberMembers(save,'house').some(c=>c.id===winner));assert.equal(E.electionState(save).officeLost,winner!==s.playerId);
 });
+
+test('precinct votes aggregate exactly and paid polling is a dated non-mutating sample',()=>{
+ E.configureRoster([{character_id:'tx-lrl:1',name:'Member',party:'Democrat',session:28,chamber:'house',district:'1',counties:['A','B']}]);
+ E.configureConstituencies({a:{id:'a',population:10000,settlements:[]},b:{id:'b',population:5000,settlements:[]}});
+ E.configurePrecincts({a:[['a1',10,.1],['a2',1,.9]],b:[['b1',5,.3]]});
+ const s=E.startCareer('tx-lrl:1'),r=E.electionForecast(s,s.playerId);assert.equal(r.precincts.length,3);
+ for(let i=0;i<2;i++){assert.equal(r.precincts.reduce((n,p)=>n+p.votes[i],0),r.candidates[i].votes);assert.equal(r.counties.reduce((n,p)=>n+p.votes[i],0),r.candidates[i].votes)}
+ assert.equal(r.precincts.reduce((n,p)=>n+p.population,0),15000);assert.notEqual(r.precincts[0].groups[0].population,r.precincts[1].groups[0].population);
+ const before=s.money,p=E.commissionPoll(s,s.playerId,400);assert.equal(s.money,before-75);assert.equal(p.candidates[0].percent+p.candidates[1].percent,100);assert.ok(p.moe>4&&p.moe<5);assert.deepEqual(E.commissionPoll(s,s.playerId,400),p);assert.equal(s.money,before-75);assert.deepEqual(E.electionForecast(s,s.playerId).candidates,r.candidates);
+ E.configurePrecincts({});
+});
