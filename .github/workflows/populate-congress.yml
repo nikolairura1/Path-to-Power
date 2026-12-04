@@ -1,0 +1,26 @@
+name: Populate 1902 Congress
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - scripts/populate_congress.py
+      - .github/workflows/populate-congress.yml
+permissions:
+  contents: write
+jobs:
+  populate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install shapely
+      - run: python scripts/populate_congress.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/game/congress-1902*
+          git diff --cached --quiet || git commit -m "Populate 1902 federal districts"
+          git pull --rebase origin main
+          git push origin HEAD:main
