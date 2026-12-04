@@ -9,7 +9,7 @@ function format(n){return n==null?'Unknown':n.toLocaleString()}
 function render(){
  if(!context)return;
  const {id,title,population,county,unitCount,representatives,settlements=[]}=context;
- const root=$('holding-body'),s=state(),regional=context.precinctRows?E.precinctEconomy(context.economicCounty,context.precinctRows,s.day):null,econ=regional?(unitCount!=null?regional.county:regional.units[id]):E.economy(context,s.day),record=s.holdings[id]||{projects:[]};
+ const root=$('holding-body'),s=state(),bonus=E.developmentBonus(s,(context.economicCounty?.id||id).replace('historical-county:','')),regional=context.precinctRows?E.precinctEconomy(context.economicCounty,context.precinctRows,s.day,bonus):null,econ=regional?(unitCount!=null?regional.county:regional.units[id]):E.economy(context,s.day,bonus),record=s.holdings[id]||{projects:[]};
  root.replaceChildren();text(root,title,'h3');line(root,'County',county||'Unknown');line(root,'Population',format(econ.population));
  if(unitCount!=null)line(root,'Precincts',format(unitCount));
  text(root,unitCount!=null?'County baseline: '+format(population)+' residents; growth is simulated.':'Population apportioned from the county total; growth is simulated.','small');if(econ.area!=null){line(root,'Area',econ.area.toLocaleString(undefined,{maximumFractionDigits:2})+' km²');line(root,'Population density',Math.round(econ.population/econ.area).toLocaleString()+' / km²');line(root,'Urbanization',Math.round(econ.urbanization*100)+' / 100')}
@@ -24,7 +24,7 @@ function render(){
  if(econ.wealthUnits!=null)line(root,'Economic wealth units',econ.wealthUnits.toLocaleString());line(root,'Potential monthly tax revenue','$'+econ.monthlyRevenue.toLocaleString());
  text(root,'Political interests','h3');for(const [key,value] of Object.entries(econ.interests))line(root,key[0].toUpperCase()+key.slice(1),value+' / 100');
  text(root,'Relative influence, not population shares.','small');
- text(root,'Development proposals','h3');
+ text(root,'Public policy preferences','h3');for(const [key,label] of [['drink16','Age 16'],['drink18','Age 18'],['drink21','Age 21'],['drinkfree','No drinking age'],['drinkban','Prohibition']])line(root,label,E.publicPolicy(econ,key)+'%');text(root,'Simulated approval estimates; positions are not mutually exclusive.','small');text(root,'Public construction','h3');for(const p of E.fiscal(s).projects.filter(p=>p.county===(context.economicCounty?.id||id).replace('historical-county:','')))line(root,p.type,p.status);text(root,'Development proposals','h3');
  for(const p of record.projects){line(root,E.PROJECTS[p.type]?.name||p.type,p.status);text(root,'Proposed '+p.date+' · awaiting authority and funding','small')}
  text(root,'Proposals require public approval and funding. Campaign funds are not spent.','small');
  for(const [key,p] of Object.entries(E.PROJECTS)){const b=document.createElement('button');b.textContent='Propose '+p.name.toLowerCase();b.disabled=s.event||record.projects.some(x=>x.type===key);b.onclick=()=>{if(E.propose(s,id,title,key)){window.refreshGame?.();render()}};root.append(b)}
