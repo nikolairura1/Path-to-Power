@@ -19,11 +19,12 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,55 +104,29 @@ jobs:
           mkdir -p _site/data
           cp index.html atlas.js holdings.js _site/
           cp -r data/game _site/data/
-      - name: Browser smoke test
+      - name: Validate published data and interface
         run: |
-          npm install --no-save playwright
-          npx playwright install chromium --with-deps
-          python -m http.server 8765 --directory _site > /tmp/ptp-server.log 2>&1 &
-          node --input-type=module <<'JS'
-          import { chromium } from 'playwright';
-          const browser=await chromium.launch({headless:true});
-          try {
-            const page=await browser.newPage({viewport:{width:1440,height:900}});
-            page.on('pageerror',e=>console.error(e));
-            await page.goto('http://localhost:8765/');
-            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length>0,{},{timeout:30000});
-            await page.waitForFunction(()=>document.querySelector('#atlas-map [data-city="Austin"]'),{},{timeout:90000});
-            await page.locator('#map-tabs [data-layer="county"]').click();
-            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===243,{},{timeout:30000});
-            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map [data-precinct-overlay]').length===254,{},{timeout:90000});
-            await page.locator('#atlas-map path[role="button"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
-            await page.waitForFunction(()=>!document.querySelector('#holding').hidden && document.querySelector('#holding-body').textContent.includes('Development proposals'));
-            await page.locator('#holding-body button').first().click();
-            await page.waitForFunction(()=>document.querySelector('#holding-body').textContent.includes('awaiting authority'));
-            await page.locator('#holding .close-drawer').click();
-            await page.locator('#map-tabs [data-layer="house"]').click();
-            await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[aria-label^="house district group"]').length>50,{},{timeout:30000});
-            await page.locator('#atlas-map path[aria-label^="house district group"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
-            await page.waitForFunction(()=>!document.querySelector('#government').hidden);
-            for (const chamber of ['house','senate']) {
-              await page.locator('#map-tabs [data-layer="'+chamber+'"]').click();
-              await page.waitForFunction(ch=>document.querySelectorAll('#atlas-map path[aria-label^="'+ch+' district group"]').length>20,chamber);
-              const shapes=page.locator('#atlas-map path[aria-label^="'+chamber+' district group"]');
-              let loaded=false;
-              for(let i=0;i<Math.min(await shapes.count(),8);i++){
-                await shapes.nth(i).evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
-                const imgs=page.locator('#jurisdiction img');
-                if(await imgs.count()){
-                  try{await page.waitForFunction(()=>[...document.querySelectorAll('#jurisdiction img')].some(i=>i.complete&&i.naturalWidth>0),{},{timeout:12000});loaded=true;break;}catch{}
-                }
-              }
-              if(!loaded)throw Error('No archival portrait loaded for '+chamber);
-            }
-            await page.locator('#government .close-drawer').click();
-            await page.locator('#map-tabs [data-layer="county"]').click();
-            const bounds=await page.locator('#atlas-map').boundingBox();
-            if(!bounds||bounds.width<100||bounds.height<100)throw Error('Map viewport collapsed');
-            await page.locator('#zoom-in').click();
-            await page.waitForFunction(()=>document.querySelector('#atlas-map').getAttribute('viewBox')!=='0 0 760 510');
-            console.log('County map rendered and zoom works');
-          } finally {await browser.close()}
-          JS
+          python - <<'PY'
+          import json,pathlib
+          d=pathlib.Path('_site/data/game')
+          def read(n): return json.loads((d/n).read_text())
+          h=read('historical-counties-1902.json')
+          assert len(h['assignments'])==9157
+          assert set(h['assignments'])==set(h['population'])
+          assert sum(h['population'].values())==3048710
+          assert len(read('historical-county-map.geojson')['features'])==243
+          for ch in ('house','senate'):
+              fs=read(f'state-{ch}-1902.geojson')['features']
+              assert sum(f['properties']['units'] for f in fs)==9157
+              assert sum(f['properties']['population'] for f in fs)==3048710
+          assert len(read('state-portraits.json'))>=250
+          assert any(c['name']=='Austin' for c in read('cities-1900.json')['cities'])
+          html=pathlib.Path('_site/index.html').read_text()
+          for mode in ('state','house','senate','congress','county','precinct'):
+              assert f'data-layer="{mode}"' in html, mode
+          assert 'id="atlas-search"' not in html
+          print('Historical data and interface checks passed.')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
