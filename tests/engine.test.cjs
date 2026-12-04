@@ -111,3 +111,19 @@ test('speaker vote event elects a leader and party-line voting is deterministic'
  const b=E.introduceBill(s,'rail');E.answerEvent(s,'ok');for(const c of E.contacts(s))s.opinion[c.id]=1000;E.preferences(s).partyLine=true;
  s.day=b.voteDay-1;E.advance(s);assert.equal(b.rollcalls[0].votes[s.playerId],'yes');assert.notEqual(E.currentEvent(s)?.kind,'vote');
 });
+
+test('speaker commitments affect election and committee appointment authority follows enacted rule',()=>{
+ const terms=Array.from({length:6},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:'Democrat',session:27,chamber:i<4?'house':'senate',district:String(i+1),counties:['A']}));
+ E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');s.answered=true;
+ assert.equal(E.beginSpeakerElection(s),true);assert.equal(E.speakerGoal(s),true);
+ const g=E.activeGoals(s)[0];for(const c of E.contacts(s).filter(c=>E.chamberOf(c)==='house')){s.opinion[c.id]=1000;assert.equal(E.negotiate(s,c.id,g.id,{kind:'none'}).accepted,true)}
+ assert.equal(E.speakerVote(s,s.playerId),true);s.day=13;E.advance(s);assert.equal(E.institutions(s).house.leader,s.playerId);assert.equal(g.status,'completed');E.answerEvent(s,'ok');
+ const type=Object.keys(E.COMMITTEES).find(k=>E.institutions(s).house.committees[k].chair!==s.playerId);
+ assert.equal(E.appointmentGoal(s,type),true);const chairGoal=E.activeGoals(s)[0];assert.equal(chairGoal.subject.rule,'speaker');
+ s.day=chairGoal.subject.day-1;E.advance(s);assert.equal(E.institutions(s).house.committees[type].chair,s.playerId);assert.equal(chairGoal.status,'completed');
+});
+test('governor is playable and can enact committee selection reform',()=>{
+ E.configureRoster([]);const s=E.startCareer('tx-lrl:governor-sayers');assert.ok(E.player(s).executive);s.answered=true;
+ const b={id:'bill-test',type:'chairrule',title:'Chair Election Act',chamber:'house',origin:'senate',sponsor:'npc',status:'pending',stage:'governor',voteDay:1,ruleTarget:'elected',votes:{}};
+ E.legislature(s).bills.push(b);E.advance(s);assert.equal(E.currentEvent(s).kind,'governor');assert.equal(E.answerEvent(s,'sign'),true);assert.equal(b.status,'enacted');assert.equal(E.appointmentRule(s),'elected');
+});
