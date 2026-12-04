@@ -117,7 +117,7 @@ jobs:
             await page.goto('http://localhost:8765/');
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path').length>0,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelector('#atlas-map [data-city="Austin"]'),{},{timeout:90000});
-            await page.locator('#atlas-layer').selectOption('county');
+            await page.locator('#map-tabs [data-layer="county"]').click();
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[role="button"]').length===243,{},{timeout:30000});
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map [data-precinct-overlay]').length===254,{},{timeout:90000});
             await page.locator('#atlas-map path[role="button"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
@@ -125,12 +125,12 @@ jobs:
             await page.locator('#holding-body button').first().click();
             await page.waitForFunction(()=>document.querySelector('#holding-body').textContent.includes('awaiting authority'));
             await page.locator('#holding .close-drawer').click();
-            await page.locator('#atlas-layer').selectOption('house');
+            await page.locator('#map-tabs [data-layer="house"]').click();
             await page.waitForFunction(()=>document.querySelectorAll('#atlas-map path[aria-label^="house district group"]').length>50,{},{timeout:30000});
             await page.locator('#atlas-map path[aria-label^="house district group"]').first().evaluate(el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true})));
             await page.waitForFunction(()=>!document.querySelector('#government').hidden);
             for (const chamber of ['house','senate']) {
-              await page.locator('#atlas-layer').selectOption(chamber);
+              await page.locator('#map-tabs [data-layer="'+chamber+'"]').click();
               await page.waitForFunction(ch=>document.querySelectorAll('#atlas-map path[aria-label^="'+ch+' district group"]').length>20,chamber);
               const shapes=page.locator('#atlas-map path[aria-label^="'+chamber+' district group"]');
               let loaded=false;
@@ -144,7 +144,7 @@ jobs:
               if(!loaded)throw Error('No archival portrait loaded for '+chamber);
             }
             await page.locator('#government .close-drawer').click();
-            await page.locator('#atlas-layer').selectOption('county');
+            await page.locator('#map-tabs [data-layer="county"]').click();
             const bounds=await page.locator('#atlas-map').boundingBox();
             if(!bounds||bounds.width<100||bounds.height<100)throw Error('Map viewport collapsed');
             await page.locator('#zoom-in').click();
