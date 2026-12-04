@@ -26,3 +26,28 @@ test('historical careers use historical contacts and preserve relationships in s
  const terms=[{character_id:'tx-lrl:1',name:'Example A',party:'Democrat',session:27,chamber:'house',district:'1',counties:['A']},{character_id:'tx-lrl:2',name:'Example B',party:'Democrat',session:28,chamber:'house',district:'2',counties:['B']}];
  E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.equal(E.contacts(s).length,1);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.contacts(s)[0]).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
 });
+
+test('three active goals, negotiated support and staff capacity',()=>{
+ const s=E.initial();assert.equal(E.createGoal(s,'committee'),true);assert.equal(E.createGoal(s,'rail'),true);assert.equal(E.createGoal(s,'schools'),true);assert.equal(E.createGoal(s,'roads'),false);
+ const g=E.activeGoals(s)[0];s.opinion.a=1000;
+ assert.equal(E.negotiate(s,'a',g.id,{kind:'staff'}).accepted,true);
+ assert.equal(E.diplomacy(s).staffJob.remaining,7);assert.equal(E.assign(s,'Raise funds'),false);
+ assert.equal(E.offerCheck(s,'b',g.id,{kind:'staff'}).ok,false);
+ for(let i=0;i<5;i++)E.advance(s);E.resolve(s,1);E.advance(s);E.advance(s);
+ assert.equal(E.diplomacy(s).staffJob,null);assert.equal(E.diplomacy(s).deals[0].status,'fulfilled');assert.equal(s.taskDays,0);
+ assert.deepEqual(E.deserialize(E.serialize(s)),s);
+});
+test('breaking a staff commitment removes support and harms credibility',()=>{
+ const s=E.initial();E.createGoal(s,'committee');s.opinion.a=1000;const g=E.activeGoals(s)[0];E.negotiate(s,'a',g.id,{kind:'staff'});
+ assert.equal(E.breakDeal(s,E.diplomacy(s).deals[0].id),true);assert.equal(g.support.length,0);assert.equal(E.diplomacy(s).credibility,-12);assert.equal(E.diplomacy(s).staffJob,null);
+});
+test('donor negotiations never debit player cash and record independent consent',()=>{
+ const s=E.initial();E.createGoal(s,'rail');s.opinion.a=1000;const g=E.activeGoals(s)[0],cash=s.money;
+ const r=E.negotiate(s,'a',g.id,{kind:'donor',target:'trade'});assert.equal(r.ok,true);assert.equal(s.money,cash);assert.equal(E.diplomacy(s).donations.length,1);assert.equal(g.support.length,r.accepted?1:0);
+});
+test('reciprocal endorsement is recorded and cannot be sold twice',()=>{
+ const s=E.initial();E.createGoal(s,'committee');E.createGoal(s,'rail');s.opinion.a=1000;const [g,h]=E.activeGoals(s),target=E.ambitions(E.character('a'))[0];
+ assert.equal(E.negotiate(s,'a',g.id,{kind:'reciprocal',target}).accepted,true);
+ assert.equal(E.offerCheck(s,'a',h.id,{kind:'reciprocal',target}).ok,false);
+ assert.equal(E.diplomacy(s).npcSupport['a:'+target],1);
+});
