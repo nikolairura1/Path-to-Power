@@ -39,8 +39,29 @@ jobs:
           assert all((d/c['file']).is_file() for c in index['counties'])
           PY
       - uses: actions/configure-pages@v5
+      - uses: actions/setup-python@v5
         with:
-          enablement: true
+          python-version: '3.12'
+      - run: pip install shapely
+      - name: Derive county overview from existing precincts
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          from shapely.geometry import shape, mapping
+          from shapely import make_valid, union_all
+          d=pathlib.Path('data/game')
+          index=json.loads((d/'index.json').read_text())
+          features=[]
+          for county in index['counties']:
+              source=json.loads((d/county['file']).read_text())
+              geom=union_all([make_valid(shape(f['geometry'])) for f in source['features']], grid_size=0.00001).simplify(0.001, preserve_topology=True)
+              if geom.geom_type=='GeometryCollection':
+                  geom=union_all([g for g in geom.geoms if g.geom_type in ('Polygon','MultiPolygon')])
+              assert not geom.is_empty and geom.geom_type in ('Polygon','MultiPolygon'), county['county']
+              features.append({'type':'Feature','properties':{'county':county['county']},'geometry':mapping(geom)})
+          assert len(features)==254
+          (d/'counties.geojson').write_text(json.dumps({'type':'FeatureCollection','features':features},separators=(',',':')))
+          PY
       - run: |
           mkdir -p _site/data
           cp index.html atlas.js _site/
