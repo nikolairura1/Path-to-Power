@@ -1,0 +1,60 @@
+name: Validate and deploy game
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - atlas.js
+      - data/game/**
+      - .github/workflows/pages.yml
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check atlas.js
+          python - <<'PY'
+          import json, pathlib, re, subprocess
+          root=pathlib.Path('.')
+          html=(root/'index.html').read_text()
+          for i, script in enumerate(re.findall(r'<script>(.*?)</script>',html,re.S)):
+              p=pathlib.Path('/tmp')/f'inline-{i}.js'
+              p.write_text(script)
+              subprocess.run(['node','--check',str(p)],check=True)
+          d=root/'data/game'
+          index=json.loads((d/'index.json').read_text())
+          assert sum(c['units'] for c in index['counties'])==9157
+          assert all((d/c['file']).is_file() for c in index['counties'])
+          PY
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - run: |
+          mkdir -p _site/data
+          cp index.html atlas.js _site/
+          cp -r data/game _site/data/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
