@@ -16,7 +16,7 @@ function configureRoster(terms,portraits={}){
    p.terms.push({session:t.session,chamber:t.chamber,district:t.district,counties:t.counties});
    byId.set(p.id,p);
  }
- roster=[...characters,...[...byId.values()].map(p=>({...p,office:p.terms.some(t=>t.session===27)?'27th Legislature member':'28th Legislature member (incoming)'}))];
+ roster=[...characters,{id:'tx-lrl:governor-sayers',name:'Joseph Draper Sayers',party:'Democrat',office:'Governor of Texas',executive:true,home:'Bastrop',terms:[],education:null,profession:null,years:null},...[...byId.values()].map(p=>({...p,office:p.terms.some(t=>t.session===27)?'27th Legislature member':'28th Legislature member (incoming)'}))];
  return roster.slice();
 }
 function character(id){return roster.find(c=>c.id===id)}
@@ -133,13 +133,14 @@ function activeGoals(s){return diplomacy(s).goals.filter(g=>g.status==='active')
 function createGoal(s,type){const d=diplomacy(s);if(s.event||!Object.hasOwn(GOALS,type)||activeGoals(s).length>=3||activeGoals(s).some(g=>g.type===type))return false;
  d.goals.push({id:'g'+(++d.sequence),type,subject:{kind:type==='committee'?'committee':type==='nomination'?'nomination':'policy',id:type,prototype:true},start:s.day,status:'active',support:[]});log(s,'New political goal: '+GOALS[type].title);return true}
 function ambitions(c){const keys=Object.keys(GOALS),i=hash(c.id+':ambition')%keys.length;return [keys[i],keys[(i+2)%keys.length],keys[(i+4)%keys.length]]}
-function goalProgress(s,g){const spec=GOALS[g.type],b=g.subject?.kind==='bill'?legislature(s).bills.find(b=>b.id===g.subject.id):null;return {support:g.support.length,required:b?Math.floor(chamberMembers(s,b.chamber).length/2)+1:spec.need,days:s.day-g.start,requiredDays:b?b.voteDay-g.start:spec.days}}
+function goalProgress(s,g){if(g.subject?.kind==='speaker'||g.subject?.kind==='chair'){const need=g.subject.kind==='speaker'?Math.floor(chamberMembers(s,'house').length/2)+1:appointmentForecast(s,g).required;return {support:g.support.length,required:need,days:s.day-g.start,requiredDays:g.subject.day-g.start}}const spec=GOALS[g.type],b=g.subject?.kind==='bill'?legislature(s).bills.find(b=>b.id===g.subject.id):null;return {support:g.support.length,required:b?Math.floor(chamberMembers(s,b.chamber).length/2)+1:spec.need,days:s.day-g.start,requiredDays:b?b.voteDay-g.start:spec.days}}
 function offerCheck(s,id,goalId,offer){
  const c=contacts(s).find(c=>c.id===id),d=diplomacy(s),g=activeGoals(s).find(g=>g.id===goalId);
  if(g?.subject?.kind==='bill'&&chamberOf(c)!==legislature(s).bills.find(b=>b.id===g.subject.id)?.chamber)return {ok:false,reason:'This politician cannot vote in that chamber'};
+ if(g?.subject?.kind==='speaker'&&chamberOf(c)!=='house')return {ok:false,reason:'Only House members elect the Speaker'};if(g?.subject?.kind==='chair'&&(chamberOf(c)!=='house'||(g.subject.rule==='speaker'&&institutions(s).house.leader!==id)))return {ok:false,reason:'This politician has no appointment authority'};
  if(!c||!g||s.event||g.support.includes(id))return {ok:false,reason:'Unavailable or already committed'};
  
- const f=factors(s,c).filter(x=>x[0]!=='Already committed');if(g.subject?.kind==='bill'){const b=legislature(s).bills.find(b=>b.id===g.subject.id);if(b)f.push(['Bill-specific policy position',Math.round(billIntention(s,b,c).score*.65)])}f.push(['Credibility',d.credibility],['Shared objective',ambitions(c).includes(g.type)?18:0]);
+ const f=factors(s,c).filter(x=>x[0]!=='Already committed');if(g.subject?.kind==='bill'){const b=legislature(s).bills.find(b=>b.id===g.subject.id);if(b)f.push(['Bill-specific policy position',Math.round(billIntention(s,b,c).score*.65)])}if(g.subject?.kind==='speaker')f.push(['Speaker preference',Math.round(speakerSeats(s).find(x=>x.id===id)?.score||0)]);if(g.subject?.kind==='chair')f.push(['Appointment preference',appointmentIntention(s,g,c).score]);f.push(['Credibility',d.credibility],['Shared objective',ambitions(c).includes(g.type)?18:0]);
  if(offer.kind==='billvote'){const b=pendingBills(s).find(b=>b.id===offer.target&&b.sponsor===id);if(!b||b.stage==='governor'||b.id===g.subject?.id||b.chamber!==chamberOf(player(s))||d.deals.some(x=>x.obligation?.subject===b.id&&x.person===id&&x.status!=='broken'))return {ok:false,reason:'Unavailable bill or existing promise'};f.push(['Promise a yes vote on their bill',35]);}else if(offer.kind==='reciprocal'){
    if(!ambitions(c).includes(offer.target)||d.deals.some(x=>x.person===id&&x.kind==='reciprocal'&&x.target===offer.target&&x.status!=='broken'))return {ok:false,reason:'Reciprocal support already offered or invalid'};
    f.push(['Reciprocal endorsement',35]);
@@ -168,7 +169,7 @@ function negotiate(s,id,goalId,offer){
  d.deals.push(deal);g.support.push(id);
  if(offer.kind==='staff')d.staffJob={deal:deal.id,person:id,remaining:7};
  if(offer.kind==='reciprocal'){const k=id+':'+offer.target;log(s,'Promised to endorse '+c.name+' on '+GOALS[offer.target].title+'.')}
- log(s,c.name+' committed support to '+GOALS[g.type].title+'.');return {ok:true,accepted:true}
+ log(s,c.name+' committed support to '+goalTitle(s,g)+'.');return {ok:true,accepted:true}
 }
 function breakDeal(s,id){const d=diplomacy(s),deal=d.deals.find(x=>x.id===id&&x.status==='pending');if(!deal||s.event)return false;
  deal.status='broken';if(d.staffJob?.deal===id)d.staffJob=null;const g=d.goals.find(x=>x.id===deal.goal);if(g)g.support=g.support.filter(x=>x!==deal.person);d.credibility=Math.max(-60,d.credibility-12);s.opinion[deal.person]=(s.opinion[deal.person]||0)-15;log(s,'Broke political commitment to '+character(deal.person)?.name+'.');return true}
@@ -179,7 +180,7 @@ function fulfillDeal(s,id,actualVote=false){
 }
 function cancelGoal(s,id){const g=activeGoals(s).find(x=>x.id===id);if(!g||s.event)return false;for(const x of diplomacy(s).deals.filter(x=>x.goal===id&&x.status==='pending'))breakDeal(s,x.id);g.status='abandoned';log(s,'Abandoned '+GOALS[g.type].title);return true}
 function tickDiplomacy(s){const d=diplomacy(s);if(d.staffJob&&--d.staffJob.remaining<=0){const job=d.staffJob,deal=d.deals.find(x=>x.id===job.deal);if(deal)deal.status='fulfilled';s.opinion[job.person]=(s.opinion[job.person]||0)+5;d.credibility=Math.min(60,d.credibility+2);d.staffJob=null;log(s,'Secretary completed promised assistance for '+character(job.person)?.name+'.')}
- for(const g of activeGoals(s)){if(g.subject?.kind==='bill')continue;const p=goalProgress(s,g);if(p.support>=p.required&&p.days>=p.requiredDays&&!d.deals.some(x=>x.goal===g.id&&x.status==='pending')){g.status='completed';s.publicStanding+=10;d.credibility=Math.min(60,d.credibility+3);log(s,'Coalition secured: '+GOALS[g.type].title+' (+10 public standing).');}}
+ for(const g of activeGoals(s)){if(['bill','speaker','chair'].includes(g.subject?.kind))continue;const p=goalProgress(s,g);if(p.support>=p.required&&p.days>=p.requiredDays&&!d.deals.some(x=>x.goal===g.id&&x.status==='pending')){g.status='completed';s.publicStanding+=10;d.credibility=Math.min(60,d.credibility+3);log(s,'Coalition secured: '+GOALS[g.type].title+' (+10 public standing).');}}
 }
 
 
@@ -198,7 +199,7 @@ function billGoal(s,id){
  if(!b||b.stage==='governor'||s.event||activeGoals(s).length>=3||activeGoals(s).some(g=>g.subject?.id===id))return false;
  d.goals.push({id:'g'+(++d.sequence),type:b.type,subject:{kind:'bill',id:b.id,vote:'yes'},start:s.day,status:'active',support:[]});log(s,'Seeking votes for '+b.title+'.');return true;
 }
-function goalTitle(s,g){return g.subject?.kind==='bill'?(legislature(s).bills.find(b=>b.id===g.subject.id)?.title||GOALS[g.type].title):GOALS[g.type].title}
+function goalTitle(s,g){if(g.subject?.kind==='speaker')return 'Elect me Speaker';if(g.subject?.kind==='chair')return 'Chair of '+COMMITTEES[g.subject.id];return g.subject?.kind==='bill'?(legislature(s).bills.find(b=>b.id===g.subject.id)?.title||GOALS[g.type].title):GOALS[g.type].title}
 function pendingBills(s){return legislature(s).bills.filter(b=>b.status==='pending')}
 function voteBill(s,id,vote){
  const b=pendingBills(s).find(b=>b.id===id);
@@ -302,12 +303,34 @@ function beginSpeakerElection(s){
 }
 function speakerVote(s,id){const e=institutions(s).house.election;if(!e||e.status!=='pending'||!e.candidates.includes(id)||chamberOf(player(s))!=='house')return false;e.vote=id;return true}
 function resolveSpeaker(s){const inst=institutions(s).house,e=inst.election;if(!e||e.status!=='pending')return;
- const votes={};for(const c of chamberMembers(s,'house')){const ranked=e.candidates.slice().sort((a,b)=>speakerScore(s,c,b)-speakerScore(s,c,a)||a.localeCompare(b));votes[c.id]=c.id===player(s).id?e.vote:ranked[0]}
- const tally=Object.fromEntries(e.candidates.map(id=>[id,Object.values(votes).filter(x=>x===id).length]));const winner=e.candidates.slice().sort((a,b)=>tally[b]-tally[a]||a.localeCompare(b))[0];e.status='completed';e.votes=votes;e.tally=tally;inst.leader=winner;notify(s,'Speaker elected',character(winner).name+' elected Speaker in a simulated plurality contest.');
+ const votes={};for(const c of chamberMembers(s,'house')){const ranked=e.candidates.slice().sort((a,b)=>speakerScore(s,c,b)-speakerScore(s,c,a)||a.localeCompare(b));votes[c.id]=speakerChoice(s,c,e)}
+ const tally=Object.fromEntries(e.candidates.map(id=>[id,Object.values(votes).filter(x=>x===id).length]));const winner=e.candidates.slice().sort((a,b)=>tally[b]-tally[a]||a.localeCompare(b))[0];e.status='completed';e.votes=votes;e.tally=tally;inst.leader=winner;const goal=activeGoals(s).find(g=>g.subject?.kind==='speaker');if(goal){goal.status=winner===player(s).id?'completed':'failed';if(goal.status==='completed')s.publicStanding+=10}notify(s,'Speaker elected',character(winner).name+' elected Speaker in a simulated plurality contest.');
 }
 function speakerScore(s,c,id){return (c.id===id?100:0)+(c.party===character(id)?.party?20:0)+(id===player(s).id?(s.opinion[c.id]||0):hash(c.id+':'+id)%31-15)}
-function speakerForecast(s){const e=institutions(s).house.election;if(!e)return null;const tally=Object.fromEntries(e.candidates.map(id=>[id,0]));for(const c of chamberMembers(s,'house')){const id=e.status==='completed'?e.votes[c.id]:c.id===player(s).id?e.vote:e.candidates.slice().sort((a,b)=>speakerScore(s,c,b)-speakerScore(s,c,a)||a.localeCompare(b))[0];if(id)tally[id]++}return tally}
+function speakerForecast(s){const e=institutions(s).house.election;if(!e)return null;const tally=Object.fromEntries(e.candidates.map(id=>[id,0]));for(const c of chamberMembers(s,'house')){const id=e.status==='completed'?e.votes[c.id]:speakerChoice(s,c,e);if(id)tally[id]++}return tally}
 function tickSpeaker(s){const e=legislature(s).institutions?.house?.election;if(e?.status==='pending'&&s.day>=e.day){if(!e.vote){if(!events(s).some(x=>x.kind==='speaker'))events(s).push({kind:'speaker',title:'Election of the Speaker',body:'Choose a candidate for Speaker.',candidates:e.candidates});}else resolveSpeaker(s)}}
+
+
+function appointmentRule(s){return legislature(s).appointmentRule??'speaker'}
+function appointmentGoal(s,type){
+ const ch=chamberOf(player(s)),d=diplomacy(s);if(ch!=='house'||!Object.hasOwn(COMMITTEES,type)||s.event||currentEvent(s)||activeGoals(s).length>=3||activeGoals(s).some(g=>g.subject?.kind==='chair'&&g.subject.id===type))return false;
+ const inst=institutions(s).house;if(appointmentRule(s)==='speaker'&&!inst.leader)return false;
+ if(inst.committees[type].chair===player(s).id)return false;
+ d.goals.push({id:'g'+(++d.sequence),type:'committee',subject:{kind:'chair',id:type,rule:appointmentRule(s),day:s.day+14},start:s.day,status:'active',support:[]});return true;
+}
+function speakerGoal(s){
+ const e=institutions(s).house.election,d=diplomacy(s);if(!e||e.status!=='pending'||!e.candidates.includes(player(s).id)||s.event||currentEvent(s)||activeGoals(s).length>=3||activeGoals(s).some(g=>g.subject?.kind==='speaker'))return false;
+ d.goals.push({id:'g'+(++d.sequence),type:'committee',subject:{kind:'speaker',id:'speaker',day:e.day},start:s.day,status:'active',support:[]});return true;
+}
+function appointmentIntention(s,g,c){
+ const inst=institutions(s).house,old=character(inst.committees[g.subject.id].chair),f=[['Base reluctance',-15],['Same party',c.party===player(s).party?15:0],['Personal opinion',s.opinion[c.id]||0],['Incumbent loyalty',old&&old.id===c.id?-40:0],['Committee interest',ambitions(c).includes(g.subject.id)?-8:5]];
+ const score=f.reduce((a,x)=>a+x[1],0),committed=g.support.includes(c.id),eligible=g.subject.rule==='speaker'?c.id===inst.leader:chamberOf(c)==='house';
+ return {id:c.id,vote:eligible?(c.id===player(s).id||committed||score>=0?'yes':'no'):'abstain',score,committed,factors:f,marginal:eligible&&!committed&&c.id!==player(s).id&&Math.abs(score)<=12,eligible};
+}
+function appointmentForecast(s,g){const seats=chamberMembers(s,'house').map(c=>appointmentIntention(s,g,c)),eligible=seats.filter(x=>x.eligible),tally={yes:0,no:0,abstain:0};for(const x of eligible)tally[x.vote]++;return {seats,tally,required:Math.floor(eligible.length/2)+1,marginal:eligible.filter(x=>x.marginal).sort((a,b)=>Math.abs(a.score)-Math.abs(b.score))}}
+function tickAppointments(s){for(const g of activeGoals(s).filter(g=>g.subject?.kind==='chair'&&s.day>=g.subject.day)){const f=appointmentForecast(s,g),com=institutions(s).house.committees[g.subject.id];if(f.tally.yes>=f.required){com.chair=player(s).id;if(!com.members.includes(com.chair))com.members.push(com.chair);g.status='completed';s.publicStanding+=10;notify(s,'Committee appointment','You are now chair of '+com.name+'.')}else{g.status='failed';notify(s,'Committee appointment','Your bid for '+com.name+' chair failed.')}}}
+function speakerChoice(s,c,e){const g=activeGoals(s).find(g=>g.subject?.kind==='speaker');return c.id===player(s).id?e.vote:g?.support.includes(c.id)?player(s).id:e.candidates.slice().sort((a,b)=>speakerScore(s,c,b)-speakerScore(s,c,a)||a.localeCompare(b))[0]}
+function speakerSeats(s){const e=institutions(s).house.election;if(!e)return [];return chamberMembers(s,'house').map(c=>{const choice=e.status==='completed'?e.votes[c.id]:speakerChoice(s,c,e),score=speakerScore(s,c,player(s).id)-Math.max(...e.candidates.filter(id=>id!==player(s).id).map(id=>speakerScore(s,c,id)),0),committed=!!activeGoals(s).find(g=>g.subject?.kind==='speaker')?.support.includes(c.id);return {id:c.id,choice,vote:choice===player(s).id?'yes':choice?'no':'abstain',score,committed,marginal:e.status==='pending'&&!committed&&c.id!==player(s).id&&Math.abs(score)<=12,factors:[['Relative support for player',score]]}})}
 
 function preferences(s){return s.preferences??(s.preferences={partyLine:false,otherResults:true})}
 function events(s){return s.events??(s.events=[])}
@@ -326,7 +349,7 @@ function tickLegislature(s){
   }
   if(b.stage)advanceStage(s,b);else resolveBill(s,b);
  }
- tickSpeaker(s);
+ tickSpeaker(s);tickAppointments(s);
 }
 function answerEvent(s,choice){
  const e=currentEvent(s);if(!e)return false;
@@ -347,5 +370,5 @@ function propose(s,id,title,type){
  if(rec.projects.some(p=>p.type===type))return false;
  const p=PROJECTS[type];rec.projects.push({type,status:'Proposed',date:date(s),durationDays:p.days});log(s,p.name+' proposed for '+title);return true;
 }
-return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose,GOALS,DONORS,diplomacy,activeGoals,createGoal,ambitions,goalProgress,offerCheck,negotiate,breakDeal,fulfillDeal,cancelGoal,BILL_TYPES,legislature,chamberOf,chamberMembers,configureConstituencies,billFactors,billIntention,forecastBill,introduceBill,billGoal,goalTitle,pendingBills,voteBill,npcBill,preferences,currentEvent,answerEvent,partyVote,COMMITTEES,institutions,voters,beginSpeakerElection,speakerVote,speakerForecast});
+return Object.freeze({VERSION,START,TASKS,PROJECTS,characters,configureRoster,character,player,contacts,startCareer,cultivate,initial,date,log,factors,score,advance,assign,resolve,request,serialize,deserialize,baseline,economy,precinctEconomy,propose,GOALS,DONORS,diplomacy,activeGoals,createGoal,ambitions,goalProgress,offerCheck,negotiate,breakDeal,fulfillDeal,cancelGoal,BILL_TYPES,legislature,chamberOf,chamberMembers,configureConstituencies,billFactors,billIntention,forecastBill,introduceBill,billGoal,goalTitle,pendingBills,voteBill,npcBill,preferences,currentEvent,answerEvent,partyVote,COMMITTEES,institutions,voters,beginSpeakerElection,speakerVote,speakerForecast,speakerSeats,speakerGoal,appointmentGoal,appointmentForecast,appointmentRule});
 });
