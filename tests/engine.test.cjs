@@ -6,3 +6,18 @@ test('invalid actions do not modify state',()=>{const s=E.initial(),before=E.ser
 
 test('economic profiles distinguish urban and rural holdings and grow deterministically',()=>{const city={id:'city',population:90000,settlements:[{population:50000}]},farm={id:'farm',population:12000,settlements:[]};const a=E.economy(city,0),b=E.economy(farm,0);assert.ok(a.industry>b.industry);assert.ok(a.infrastructure>b.infrastructure);assert.ok(E.economy(city,360).population>a.population);assert.deepEqual(E.economy(city,360),E.economy(city,360));for(const k of ['wealth','agriculture','industry','infrastructure','education','development'])assert.ok(a[k]>=0&&a[k]<=100)});
 test('development proposals are saved and do not spend campaign funds',()=>{const s=E.initial(),cash=s.money;assert.equal(E.propose(s,'county:x','Example','road'),true);assert.equal(E.propose(s,'county:x','Example','road'),false);assert.equal(s.money,cash);assert.equal(E.deserialize(E.serialize(s)).holdings['county:x'].projects.length,1)});
+
+test('precinct economies preserve county totals and bounded weighted ratings at multiple dates',()=>{
+ const county={id:'historical-county:test',population:12783,settlements:[{population:6500}]};
+ const rows=[['urban',.4,.95],['suburb',8,.65],['farm',300,.05],['ranch',600,.01]];
+ for(const day of [0,30,360,3600]){
+   const result=E.precinctEconomy(county,rows,day),units=Object.values(result.units),c=result.county;
+   for(const key of ['population','wealthUnits','monthlyRevenue'])assert.equal(units.reduce((n,u)=>n+u[key],0),c[key]);
+   for(const key of ['wealth','agriculture','industry','infrastructure','education','development']){
+     assert.ok(units.every(u=>u[key]>=0&&u[key]<=100));
+     assert.ok(Math.abs(units.reduce((n,u)=>n+u[key]*u.population,0)/c.population-c[key])<1e-8);
+   }
+   assert.ok(result.units.urban.industry>result.units.farm.industry);
+   assert.ok(result.units.farm.agriculture>result.units.urban.agriculture);
+ }
+});
