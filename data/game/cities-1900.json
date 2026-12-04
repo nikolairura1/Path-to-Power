@@ -1,0 +1,95 @@
+{
+  "year": 1900,
+  "source": "https://en.wikisource.org/wiki/Page:The_New_International_Encyclop%C3%A6dia_1st_ed._v._19.djvu/209",
+  "note": "Population at 1900 census; approximate modern historic city center coordinates, not municipal boundaries or 1902 population. Galveston census predates hurricane.",
+  "cities": [
+    {
+      "name": "San Antonio",
+      "lon": -98.4936,
+      "lat": 29.4241,
+      "population": 53321,
+      "county": "29",
+      "capital": false
+    },
+    {
+      "name": "Houston",
+      "lon": -95.3698,
+      "lat": 29.7604,
+      "population": 44633,
+      "county": "201",
+      "capital": false
+    },
+    {
+      "name": "Dallas",
+      "lon": -96.797,
+      "lat": 32.7767,
+      "population": 42638,
+      "county": "113",
+      "capital": false
+    },
+    {
+      "name": "Galveston",
+      "lon": -94.7977,
+      "lat": 29.3013,
+      "population": 37789,
+      "county": "167",
+      "capital": false
+    },
+    {
+      "name": "Fort Worth",
+      "lon": -97.3308,
+      "lat": 32.7555,
+      "population": 26688,
+      "county": "439",
+      "capital": false
+    },
+    {
+      "name": "Austin",
+      "lon": -97.7431,
+      "lat": 30.2672,
+      "population": 22258,
+      "county": "453",
+      "capital": true
+    },
+    {
+      "name": "Waco",
+      "lon": -97.1467,
+      "lat": 31.5493,
+      "population": 20686,
+      "county": "309",
+      "capital": false
+    },
+    {
+      "name": "El Paso",
+      "lon": -106.485,
+      "lat": 31.7619,
+      "population": 15906,
+      "county": "141",
+      "capital": false
+    },
+    {
+      "name": "Laredo",
+      "lon": -99.5075,
+      "lat": 27.5064,
+      "population": 13429,
+      "county": "479",
+      "capital": false
+    },
+    {
+      "name": "Denison",
+      "lon": -96.5367,
+      "lat": 33.7557,
+      "population": 11807,
+      "county": "181",
+      "capital": false
+    },
+    {
+      "name": "Sherman",
+      "lon": -96.609,
+      "lat": 33.6357,
+      "population": 10243,
+      "county": "181",
+      "capital": false
+    }
+  ]
+}
