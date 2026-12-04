@@ -24,7 +24,7 @@ test('precinct economies preserve county totals and bounded weighted ratings at 
 
 test('historical careers use historical contacts and preserve relationships in saves',()=>{
  const terms=[{character_id:'tx-lrl:1',name:'Example A',party:'Democrat',session:27,chamber:'house',district:'1',counties:['A']},{character_id:'tx-lrl:2',name:'Example B',party:'Democrat',session:28,chamber:'house',district:'2',counties:['B']}];
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.deepEqual(E.contacts(s).map(c=>c.id).sort(),['tx-lrl:2','tx-lrl:governor-sayers']);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.character('tx-lrl:2')).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
+ E.configureRoster(terms);const s=isolatedCareer('tx-lrl:1');assert.equal(E.player(s).name,'Example A');assert.deepEqual(E.contacts(s).map(c=>c.id).sort(),['tx-lrl:2','tx-lrl:governor-sayers']);assert.equal(E.cultivate(s,'tx-lrl:2'),true);assert.equal(E.cultivate(s,'tx-lrl:2'),false);assert.equal(s.money,470);assert.equal(s.opinion['tx-lrl:2'],5);assert.equal(E.factors(s,E.character('tx-lrl:2')).find(x=>x[0]==='Shared education')[1],0);assert.deepEqual(E.deserialize(E.serialize(s)),s);
 });
 
 test('three active goals, negotiated support and staff capacity',()=>{
@@ -63,7 +63,7 @@ test('diplomacy is deterministic and opinion changes the verdict at zero',()=>{
 
 test('concrete bill votes resolve promises and restrict voting to the sitting chamber',()=>{
  const terms=Array.from({length:5},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Legislator '+i,party:'Democrat',session:27,chamber:i===4?'senate':'house',district:String(i+1),counties:['A']}));
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');
+ E.configureRoster(terms);const s=isolatedCareer('tx-lrl:1');
  const own=E.introduceBill(s,'rail','Test railway bill');assert.ok(own);E.answerEvent(s,'ok');delete own.stage;own.voteDay=30;assert.equal(E.billGoal(s,own.id),true);
  const goal=E.activeGoals(s)[0];assert.equal(goal.subject.id,own.id);assert.equal(E.offerCheck(s,'tx-lrl:5',goal.id,{kind:'none'}).ok,false);
  const npc=E.contacts(s).find(c=>E.chamberOf(c)==='house'&&E.ambitions(c).some(k=>Object.hasOwn(E.BILL_TYPES,k)));
@@ -81,7 +81,7 @@ test('bill forecasts incorporate constituency, party and sponsor opinion and mat
  const terms=Array.from({length:4},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:i===3?'Republican':'Democrat',session:27,chamber:'house',district:String(i+1),counties:[i%2?'Urban':'Rural']}));
  E.configureRoster(terms);
  E.configureConstituencies({urban:{id:'urban',population:80000,settlements:[{population:70000}]},rural:{id:'rural',population:10000,settlements:[]}});
- const s=E.startCareer('tx-lrl:1'),b=E.introduceBill(s,'rail'),npc=E.character('tx-lrl:2');E.answerEvent(s,'ok');delete b.stage;b.voteDay=30;
+ const s=isolatedCareer('tx-lrl:1'),b=E.introduceBill(s,'rail'),npc=E.character('tx-lrl:2');E.answerEvent(s,'ok');delete b.stage;b.voteDay=30;
  const before=E.billIntention(s,b,npc);
  assert.ok(before.factors.some(x=>x[0]==='Constituency interests'));
  s.opinion[npc.id]=100;
@@ -93,7 +93,7 @@ test('bill forecasts incorporate constituency, party and sponsor opinion and mat
 
 test('committee and floor decisions pause for unrecorded votes and progress through both chambers',()=>{
  const terms=Array.from({length:6},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:'Democrat',session:27,chamber:i<3?'house':'senate',district:String(i+1),counties:['A']}));
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');s.answered=true;
+ E.configureRoster(terms);const s=isolatedCareer('tx-lrl:1');s.answered=true;
  const b=E.introduceBill(s,'roads');assert.equal(b.stage,'committee');assert.equal(E.currentEvent(s).kind,'notice');E.answerEvent(s,'ok');
  for(const c of E.contacts(s))s.opinion[c.id]=1000;
  assert.equal(E.billGoal(s,b.id),true);const g=E.activeGoals(s)[0];for(const c of E.contacts(s).filter(c=>E.chamberOf(c)==='house'))assert.equal(E.negotiate(s,c.id,g.id,{kind:'none'}).accepted,true);
@@ -106,7 +106,7 @@ test('committee and floor decisions pause for unrecorded votes and progress thro
 });
 test('speaker vote event elects a leader and party-line voting is deterministic',()=>{
  const terms=Array.from({length:4},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:'Democrat',session:27,chamber:'house',district:String(i+1),counties:['A']}));
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');s.answered=true;
+ E.configureRoster(terms);const s=isolatedCareer('tx-lrl:1');s.answered=true;
  assert.equal(E.beginSpeakerElection(s),true);s.day=13;E.advance(s);const e=E.currentEvent(s);assert.equal(e.kind,'speaker');E.answerEvent(s,e.candidates[0]);assert.ok(E.institutions(s).house.leader);E.answerEvent(s,'ok');
  const b=E.introduceBill(s,'rail');E.answerEvent(s,'ok');for(const c of E.contacts(s))s.opinion[c.id]=1000;E.preferences(s).partyLine=true;
  s.day=b.voteDay-1;E.advance(s);assert.equal(b.rollcalls[0].votes[s.playerId],'yes');assert.notEqual(E.currentEvent(s)?.kind,'vote');
@@ -114,7 +114,7 @@ test('speaker vote event elects a leader and party-line voting is deterministic'
 
 test('speaker commitments affect election and committee appointment authority follows enacted rule',()=>{
  const terms=Array.from({length:6},(_,i)=>({character_id:'tx-lrl:'+String(i+1),name:'Member '+i,party:'Democrat',session:27,chamber:i<4?'house':'senate',district:String(i+1),counties:['A']}));
- E.configureRoster(terms);const s=E.startCareer('tx-lrl:1');s.answered=true;
+ E.configureRoster(terms);const s=isolatedCareer('tx-lrl:1');s.answered=true;
  assert.equal(E.beginSpeakerElection(s),true);assert.equal(E.speakerGoal(s),true);
  const g=E.activeGoals(s)[0];for(const c of E.contacts(s).filter(c=>E.chamberOf(c)==='house')){s.opinion[c.id]=1000;assert.equal(E.negotiate(s,c.id,g.id,{kind:'none'}).accepted,true)}
  assert.equal(E.speakerVote(s,s.playerId),true);s.day=13;E.advance(s);assert.equal(E.institutions(s).house.leader,s.playerId);assert.equal(g.status,'completed');E.answerEvent(s,'ok');
@@ -123,10 +123,13 @@ test('speaker commitments affect election and committee appointment authority fo
  s.day=chairGoal.subject.day-1;E.advance(s);assert.equal(E.institutions(s).house.committees[type].chair,s.playerId);assert.equal(chairGoal.status,'completed');
 });
 test('governor is playable and can enact committee selection reform',()=>{
- E.configureRoster([]);const s=E.startCareer('tx-lrl:governor-sayers');assert.ok(E.player(s).executive);s.answered=true;
+ E.configureRoster([]);const s=isolatedCareer('tx-lrl:governor-sayers');assert.ok(E.player(s).executive);s.answered=true;
  const b={id:'bill-test',type:'chairrule',title:'Chair Election Act',chamber:'house',origin:'senate',sponsor:'npc',status:'pending',stage:'governor',voteDay:1,ruleTarget:'elected',votes:{}};
  E.legislature(s).bills.push(b);E.advance(s);assert.equal(E.currentEvent(s).kind,'governor');assert.equal(E.answerEvent(s,'sign'),true);assert.equal(b.status,'enacted');assert.equal(E.appointmentRule(s),'elected');
 });
 
 test('hourly clock advances daily systems only at midnight',()=>{const s=E.initial();for(let i=0;i<23;i++)E.advanceHour(s);assert.equal(s.day,0);assert.equal(s.hour,23);E.advanceHour(s);assert.equal(s.day,1);assert.equal(s.hour,0)});
 test('policy promises respond to actions and expire after one year',()=>{const s=E.initial();E.createGoal(s,'committee');s.opinion.a=1000;const g=E.activeGoals(s)[0],type=E.ambitions(E.character('a'))[0];E.negotiate(s,'a',g.id,{kind:'reciprocal',target:type});const deal=E.diplomacy(s).deals[0];E.policyAction(s,type,deal.obligation.position);assert.equal(deal.honored,true);E.policyAction(s,type,deal.obligation.position==='yes'?'no':'yes');assert.equal(deal.status,'broken');});
+
+function isolatedCareer(id){const s=E.startCareer(id);s.autonomy=false;return s}
+test('observer runs autonomous elections and bills without events',()=>{E.configureRoster(Array.from({length:8},(_,i)=>({character_id:'tx-lrl:'+i,name:'Member '+i,party:'Democrat',session:27,chamber:i<4?'house':'senate',district:String(i),counties:['A']})));const s=E.startObserver();for(let i=0;i<100;i++)assert.equal(E.advance(s),true);assert.ok(E.institutions(s).house.leader);assert.ok(E.legislature(s).bills.length>0);assert.equal(E.currentEvent(s),null);assert.equal(E.player(s).id,'observer')});
