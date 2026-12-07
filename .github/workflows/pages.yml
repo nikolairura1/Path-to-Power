@@ -11,6 +11,7 @@ on:
       - atlas.js
       - holdings.js
       - engine.js
+      - assets/**
       - tests/engine.test.cjs
       - scripts/build_historical_layers.py
       - data/game/**
@@ -107,6 +108,7 @@ jobs:
       - run: |
           mkdir -p _site/data
           cp index.html atlas.js holdings.js engine.js _site/
+          cp -r assets _site/
           cp -r data/game _site/data/
       - name: Validate published data and interface
         run: |
